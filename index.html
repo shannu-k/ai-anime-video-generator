@@ -1,0 +1,93 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnimeForge AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d18;color:#f4f5fa;font-family:Arial,sans-serif}
+header{padding:22px 7%;border-bottom:1px solid #252b3d;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:bold;color:#9b8cff}
+main{max-width:1050px;margin:45px auto;padding:20px}
+h1{font-size:34px;margin-bottom:8px}
+.muted{color:#929bb0}
+.panel{background:#131a2b;border:1px solid #293149;border-radius:14px;padding:24px;margin-top:25px}
+label{display:block;margin:18px 0 9px}
+textarea,select{width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px;font-size:15px}
+textarea{height:130px;resize:vertical}
+button{background:#8067f5;color:white;border:0;border-radius:8px;padding:14px 22px;font-size:15px;cursor:pointer;margin-top:18px}
+button:hover{background:#9a87ff}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:20px}
+.stat{background:#0b1120;padding:18px;border-radius:10px}
+.stat strong{display:block;font-size:23px;margin-top:9px}
+.status{color:#f2c66d}
+@media(max-width:650px){.grid{grid-template-columns:1fr}main{margin:20px auto}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">ANIMEFORGE AI</div>
+<div class="muted">Cloud Studio</div>
+</header>
+
+<main>
+<h1>AI Anime Video Generator</h1>
+<p class="muted">Create cinematic anime episodes using AI.</p>
+
+<div class="grid">
+<div class="stat">Production status<strong id="status">Ready</strong></div>
+<div class="stat">Daily target<strong>½ Episode</strong></div>
+<div class="stat">Model manager<strong>Automatic</strong></div>
+</div>
+
+<section class="panel">
+<h2>Episode Generator</h2>
+
+<label for="episode">Episode name</label>
+<input id="episode" value="Episode 1 - The Boy Nobody Cared About"
+style="width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px">
+
+<label for="prompt">Story / Episode prompt</label>
+<textarea id="prompt" placeholder="Enter your episode story or prompt..."></textarea>
+
+<label for="duration">Generation target</label>
+<select id="duration">
+<option value="half">Half episode</option>
+<option value="full">Full episode</option>
+<option value="scene">Single scene</option>
+</select>
+
+<label for="style">Visual style</label>
+<select id="style">
+<option>Japanese Cinematic Anime</option>
+<option>Realistic Anime</option>
+<option>Dark Fantasy Anime</option>
+</select>
+
+<button onclick="generate()">Generate Episode</button>
+<p class="muted" id="message">Waiting for generation request.</p>
+</section>
+
+<section class="panel">
+<h2>AI Model Manager</h2>
+<p class="muted">Automatic model fallback will be connected to the backend.</p>
+<div id="models" class="status">No models connected yet.</div>
+</section>
+</main>
+
+<script>
+function generate(){
+ const prompt=document.getElementById("prompt").value.trim();
+ const message=document.getElementById("message");
+ if(!prompt){
+  message.textContent="Please enter an episode prompt.";
+  return;
+ }
+ document.getElementById("status").textContent="Waiting";
+ message.textContent="Request saved in the interface. AI generation backend is not connected yet.";
+}
+</script>
+</body>
+</html>
