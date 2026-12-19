@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-anime-video-generator",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}
