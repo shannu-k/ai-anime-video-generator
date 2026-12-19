@@ -15,10 +15,11 @@ h1{font-size:34px;margin-bottom:8px}
 .muted{color:#929bb0}
 .panel{background:#131a2b;border:1px solid #293149;border-radius:14px;padding:24px;margin-top:25px}
 label{display:block;margin:18px 0 9px}
-textarea,select{width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px;font-size:15px}
+input,textarea,select{width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px;font-size:15px}
 textarea{height:130px;resize:vertical}
 button{background:#8067f5;color:white;border:0;border-radius:8px;padding:14px 22px;font-size:15px;cursor:pointer;margin-top:18px}
 button:hover{background:#9a87ff}
+button:disabled{opacity:.5;cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:20px}
 .stat{background:#0b1120;padding:18px;border-radius:10px}
 .stat strong{display:block;font-size:23px;margin-top:9px}
@@ -37,7 +38,7 @@ button:hover{background:#9a87ff}
 <p class="muted">Create cinematic anime episodes using AI.</p>
 
 <div class="grid">
-<div class="stat">Production status<strong id="status">Ready</strong></div>
+<div class="stat">Production status<strong id="status">Connecting...</strong></div>
 <div class="stat">Daily target<strong>½ Episode</strong></div>
 <div class="stat">Model manager<strong>Automatic</strong></div>
 </div>
@@ -46,8 +47,7 @@ button:hover{background:#9a87ff}
 <h2>Episode Generator</h2>
 
 <label for="episode">Episode name</label>
-<input id="episode" value="Episode 1 - The Boy Nobody Cared About"
-style="width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px">
+<input id="episode" value="Episode 1 - The Boy Nobody Cared About">
 
 <label for="prompt">Story / Episode prompt</label>
 <textarea id="prompt" placeholder="Enter your episode story or prompt..."></textarea>
@@ -66,28 +66,96 @@ style="width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color
 <option>Dark Fantasy Anime</option>
 </select>
 
-<button onclick="generate()">Generate Episode</button>
-<p class="muted" id="message">Waiting for generation request.</p>
+<button id="generateBtn" onclick="generate()">Generate Episode</button>
+<p class="muted" id="message">Checking backend connection...</p>
 </section>
 
 <section class="panel">
 <h2>AI Model Manager</h2>
-<p class="muted">Automatic model fallback will be connected to the backend.</p>
-<div id="models" class="status">No models connected yet.</div>
+<p class="muted">Provider and model fallback status.</p>
+<div id="models" class="status">Checking model manager...</div>
 </section>
 </main>
 
 <script>
-function generate(){
- const prompt=document.getElementById("prompt").value.trim();
- const message=document.getElementById("message");
- if(!prompt){
-  message.textContent="Please enter an episode prompt.";
-  return;
- }
- document.getElementById("status").textContent="Waiting";
- message.textContent="Request saved in the interface. AI generation backend is not connected yet.";
+const API = "";
+
+async function checkBackend() {
+  try {
+    const response = await fetch(API + "/api/health");
+    if (!response.ok) throw new Error("Backend unavailable");
+    const data = await response.json();
+
+    document.getElementById("status").textContent =
+      data.status === "online" ? "Online" : "Offline";
+
+    document.getElementById("message").textContent =
+      "Backend connected. Ready for the next integration.";
+
+    checkModels();
+  } catch (error) {
+    document.getElementById("status").textContent = "Offline";
+    document.getElementById("message").textContent =
+      "Backend connection unavailable. Deployment is required.";
+    document.getElementById("models").textContent =
+      "Model manager not connected.";
+  }
 }
+
+async function checkModels() {
+  try {
+    const response = await fetch(API + "/api/models");
+    if (!response.ok) throw new Error("Models unavailable");
+    const data = await response.json();
+    document.getElementById("models").textContent =
+      data.models?.length
+        ? data.models.join(", ")
+        : "Backend connected. AI models not configured yet.";
+  } catch {
+    document.getElementById("models").textContent =
+      "Model manager unavailable.";
+  }
+}
+
+async function generate() {
+  const prompt = document.getElementById("prompt").value.trim();
+  const message = document.getElementById("message");
+  const button = document.getElementById("generateBtn");
+
+  if (!prompt) {
+    message.textContent = "Please enter an episode prompt.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Checking generation service...";
+
+  try {
+    const response = await fetch(API + "/api/generate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        episode: document.getElementById("episode").value,
+        prompt,
+        duration: document.getElementById("duration").value,
+        style: document.getElementById("style").value
+      })
+    });
+
+    const data = await response.json();
+
+    message.textContent = data.message ||
+      "Generation service response received.";
+
+  } catch {
+    message.textContent =
+      "Generation API is not connected yet. No video was generated.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+checkBackend();
 </script>
 </body>
 </html>
