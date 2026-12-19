@@ -57,6 +57,6 @@ export default {
       }, 202);
     }
 
-    return json({ service: "AnimeForge AI", status: "running" });
+    return env.ASSETS.fetch(request);
   }
 };
