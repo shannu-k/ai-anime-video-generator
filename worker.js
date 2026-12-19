@@ -2,41 +2,25 @@
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "Content-Type",
+  "Content-Type": "application/json"
 };
 
-const MODELS = {
-  text: "fal-ai/kling-video/v2.1/standard/text-to-video",
-  image: "fal-ai/kling-video/v2.1/standard/image-to-video"
-};
+const AI_MODEL = "auto:animeforge-all";
+const MAX_BODY_SIZE = 20000;
+const MAX_MESSAGES = 30;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...cors, "Content-Type": "application/json" }
+    headers: cors
   });
 }
 
-async function falRequest(url, key, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Key ${key}`,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    return {
-      error: data,
-      status: response.status
-    };
-  }
-
-  return data;
+function clampNumber(value, fallback, min, max) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
 }
 
 export default {
@@ -44,112 +28,113 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: cors });
+      return new Response(null, { status: 204, headers: cors });
     }
 
-    if (url.pathname === "/api/health") {
+    if (url.pathname === "/api/health" && request.method === "GET") {
       return json({
         status: "online",
         service: "AnimeForge AI",
-        falConfigured: Boolean(env.FAL_KEY)
+        aiConfigured: Boolean(
+          env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
+        ),
+        engine: "FreeLLM",
+        model: AI_MODEL
       });
     }
 
-    if (url.pathname === "/api/models") {
+    if (url.pathname === "/api/models" && request.method === "GET") {
       return json({
-        status: env.FAL_KEY ? "ready" : "not_configured",
-        models: [
-          { id: "kling-text", mode: "text-to-video" },
-          { id: "kling-image", mode: "image-to-video" }
-        ]
+        status: env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
+          ? "ready"
+          : "not_configured",
+        intelligence: {
+          provider: "FreeLLM",
+          model: AI_MODEL
+        },
+        videoGeneration: {
+          provider: "Manual Veo.app workflow",
+          apiIntegration: false
+        }
       });
     }
 
-    if (url.pathname === "/api/generate" && request.method === "POST") {
-      if (!env.FAL_KEY) {
-        return json({ message: "FAL_KEY is not configured." }, 503);
+    if (url.pathname === "/api/ai/chat" && request.method === "POST") {
+      if (!env.AI_GATEWAY_URL || !env.AI_GATEWAY_TOKEN) {
+        return json({
+          message: "AI gateway is not configured."
+        }, 503);
       }
 
       let body;
 
       try {
-        body = await request.json();
+        const raw = await request.text();
+
+        if (raw.length > MAX_BODY_SIZE) {
+          return json({ message: "Request is too large." }, 413);
+        }
+
+        body = JSON.parse(raw);
       } catch {
         return json({ message: "Invalid JSON request." }, 400);
       }
 
-      const prompt = body.prompt?.trim();
-
-      if (!prompt) {
-        return json({ message: "Prompt is required." }, 400);
-      }
-
-      const mode = body.mode === "image" ? "image" : "text";
-
-      if (mode === "image" && !body.image_url) {
+      if (
+        !Array.isArray(body.messages) ||
+        body.messages.length === 0 ||
+        body.messages.length > MAX_MESSAGES
+      ) {
         return json({
-          message: "Image-to-video requires a publicly accessible image_url."
+          message: "Provide between 1 and 30 messages."
         }, 400);
       }
 
-      const input = {
-        prompt,
-        ...(mode === "image" ? { image_url: body.image_url } : {})
+      const validMessages = body.messages.every(message =>
+        message &&
+        ["system", "user", "assistant"].includes(message.role) &&
+        typeof message.content === "string" &&
+        message.content.length <= 12000
+      );
+
+      if (!validMessages) {
+        return json({
+          message: "Invalid message format or message too long."
+        }, 400);
+      }
+
+      const payload = {
+        model: AI_MODEL,
+        messages: body.messages,
+        temperature: clampNumber(body.temperature, 0.7, 0, 1.5),
+        max_tokens: Math.floor(
+          clampNumber(body.max_tokens, 1500, 1, 4000)
+        )
       };
 
-      const result = await falRequest(
-        `https://queue.fal.run/${MODELS[mode]}`,
-        env.FAL_KEY,
-        {
+      try {
+        const gatewayUrl =
+          env.AI_GATEWAY_URL.replace(/\/+$/, "") +
+          "/v1/chat/completions";
+
+        const response = await fetch(gatewayUrl, {
           method: "POST",
-          body: JSON.stringify(input)
-        }
-      );
+          headers: {
+            "Authorization": `Bearer ${env.AI_GATEWAY_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(180000)
+        });
 
-      if (result.error) {
+        const result = await response.json();
+
+        return json(result, response.status);
+      } catch {
         return json({
-          message: "fal rejected the generation request.",
-          details: result.error
-        }, result.status);
+          message: "AI gateway connection failed. Check that the local gateway and tunnel are running."
+        }, 502);
       }
-
-      return json({
-        status: "queued",
-        provider: "fal",
-        model: MODELS[mode],
-        request_id: result.request_id,
-        status_url: result.status_url,
-        response_url: result.response_url
-      }, 202);
-    }
-
-    if (url.pathname === "/api/status" && request.method === "GET") {
-      if (!env.FAL_KEY) {
-        return json({ message: "FAL_KEY is not configured." }, 503);
-      }
-
-      const requestId = url.searchParams.get("id");
-
-      if (!requestId) {
-        return json({ message: "Missing request id." }, 400);
-      }
-
-      const model = url.searchParams.get("model");
-
-      if (!Object.values(MODELS).includes(model)) {
-        return json({ message: "Invalid model." }, 400);
-      }
-
-      const result = await falRequest(
-        `https://queue.fal.run/${model}/requests/${encodeURIComponent(requestId)}/status`,
-        env.FAL_KEY
-      );
-
-      if (result.error) {
-        return json(result.error, result.status);
-      }
-
-      return json(result);
     }
 
     return env.ASSETS.fetch(request);
