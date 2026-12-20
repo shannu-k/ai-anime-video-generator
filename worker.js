@@ -1,4 +1,3 @@
-
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
@@ -136,7 +135,6 @@ async function installPackage(request, env) {
   }
 
   let form;
-
   try {
     form = await request.formData();
   } catch {
@@ -149,9 +147,16 @@ async function installPackage(request, env) {
   for (const [key, value] of form.entries()) {
     if (!key.startsWith("file:") || typeof value === "string") continue;
 
-    const path = key.slice(5);
+    // Normalize browser-provided paths before validating them.
+    const path = key.slice(5).replace(/\\/g, "/");
 
-    if (!safeRelativePath(path)) {
+    if (!path || path.startsWith("/") || path.includes("\0")) {
+      return json({ message: `Invalid file path: ${path}` }, 400);
+    }
+
+    if (path.split("/").some(part =>
+      !part || part === "." || part === ".."
+    )) {
       return json({ message: `Unsafe file path: ${path}` }, 400);
     }
 
@@ -172,13 +177,40 @@ async function installPackage(request, env) {
     files.push({ path, file: value });
   }
 
-  const skillFile = files.find(
+  // Find SKILL.md at the root or beneath one common parent folder.
+  let skillFile = files.find(
     item => item.path.toLowerCase() === "skill.md"
   );
 
   if (!skillFile) {
+    const candidates = files.filter(
+      item => item.path.toLowerCase().endsWith("/skill.md")
+    );
+
+    if (candidates.length === 1) {
+      const candidate = candidates[0];
+
+      const prefix = candidate.path.slice(
+        0,
+        candidate.path.lastIndexOf("/") + 1
+      );
+
+      // Strip the prefix only when every uploaded file shares it.
+      if (files.every(item => item.path.startsWith(prefix))) {
+        for (const item of files) {
+          item.path = item.path.slice(prefix.length);
+        }
+
+        skillFile = files.find(
+          item => item.path.toLowerCase() === "skill.md"
+        );
+      }
+    }
+  }
+
+  if (!skillFile) {
     return json({
-      message: "The selected folder must contain SKILL.md at its root."
+      message: "SKILL.md was not found at the package root. Select the Director folder itself."
     }, 400);
   }
 
@@ -200,6 +232,10 @@ async function installPackage(request, env) {
   try {
     for (const item of files) {
       if (item === skillFile) continue;
+
+      if (!safeRelativePath(item.path)) {
+        throw new Error("Invalid package path.");
+      }
 
       const key = `skill-assets/${id}/${item.path}`;
 
