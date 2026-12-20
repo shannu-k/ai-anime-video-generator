@@ -12,12 +12,12 @@ const MAX_MESSAGES = 30;
 const MAX_SKILL_SIZE = 50000;
 const MAX_ACTIVE_SKILLS = 10;
 const MAX_SKILL_INSTRUCTIONS = 60000;
+const MAX_PACKAGE_FILES = 100;
+const MAX_PACKAGE_BYTES = 8 * 1024 * 1024;
+const MAX_REFERENCE_TEXT = 20000;
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: cors
-  });
+  return new Response(JSON.stringify(data), { status, headers: cors });
 }
 
 function clampNumber(value, fallback, min, max) {
@@ -29,29 +29,20 @@ function clampNumber(value, fallback, min, max) {
 function isAdmin(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
-
-  return Boolean(
-    env.SKILL_ADMIN_TOKEN &&
-    token &&
+  return Boolean(env.SKILL_ADMIN_TOKEN && token &&
     token.length === env.SKILL_ADMIN_TOKEN.length &&
-    token === env.SKILL_ADMIN_TOKEN
-  );
+    token === env.SKILL_ADMIN_TOKEN);
 }
 
 function parseSkill(markdown) {
   const match = markdown.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/);
-
-  if (!match) {
-    throw new Error("Skill requires YAML frontmatter.");
-  }
+  if (!match) throw new Error("Skill requires YAML frontmatter.");
 
   const metadata = match[1];
-
-  const readField = (key) => {
+  const readField = key => {
     const field = metadata.match(
       new RegExp("^" + key + "\\s*:\\s*(.+)$", "mi")
     );
-
     return field ? field[1].trim().replace(/^["']|["']$/g, "") : "";
   };
 
@@ -60,9 +51,7 @@ function parseSkill(markdown) {
   const instructions = markdown.slice(match[0].length).trim();
 
   if (!name || !description || !instructions) {
-    throw new Error(
-      "Skill must contain name, description and instructions."
-    );
+    throw new Error("Skill must contain name, description and instructions.");
   }
 
   if (name.length > 100 || description.length > 1000) {
@@ -77,18 +66,24 @@ function parseSkill(markdown) {
   };
 }
 
-function skillRelevance(skill, task) {
-  const source = `${skill.name} ${skill.description}`.toLowerCase();
-  const words = source.match(/[a-z0-9]{3,}/g) || [];
-  const unique = [...new Set(words)];
-
-  let score = 0;
-
-  for (const word of unique) {
-    if (task.includes(word)) score++;
+function safeRelativePath(path) {
+  if (typeof path !== "string" || !path || path.length > 240) return false;
+  if (path.startsWith("/") || path.includes("\\") || path.includes("\0")) {
+    return false;
   }
+  return path.split("/").every(part =>
+    part && part !== "." && part !== ".."
+  );
+}
 
-  return score;
+function skillRelevance(skill, task) {
+  const words = (`${skill.name} ${skill.description}`)
+    .toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+
+  return [...new Set(words)].reduce(
+    (score, word) => score + (task.includes(word) ? 1 : 0),
+    0
+  );
 }
 
 async function getEnabledSkills(env) {
@@ -97,6 +92,164 @@ async function getEnabledSkills(env) {
   ).all();
 
   return result.results || [];
+}
+
+async function listSkillAssets(env, id) {
+  if (!env.SKILL_ASSETS) return [];
+
+  const prefix = `skill-assets/${id}/`;
+  const listed = await env.SKILL_ASSETS.list({ prefix });
+
+  return listed.keys.map(item => ({
+    path: item.name.slice(prefix.length),
+    size: item.metadata?.size ?? null,
+    contentType: item.metadata?.contentType ?? "application/octet-stream"
+  }));
+}
+
+async function deleteSkillAssets(env, id) {
+  if (!env.SKILL_ASSETS) return;
+
+  const prefix = `skill-assets/${id}/`;
+  let cursor;
+
+  do {
+    const page = await env.SKILL_ASSETS.list({
+      prefix,
+      cursor,
+      limit: 1000
+    });
+
+    await Promise.all(
+      page.keys.map(item => env.SKILL_ASSETS.delete(item.name))
+    );
+
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+}
+
+async function installPackage(request, env) {
+  if (!env.SKILL_ASSETS) {
+    return json({
+      message: "SKILL_ASSETS KV binding is missing. Add it and deploy again."
+    }, 503);
+  }
+
+  let form;
+
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ message: "Invalid folder upload form." }, 400);
+  }
+
+  const files = [];
+  let totalBytes = 0;
+
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("file:") || typeof value === "string") continue;
+
+    const path = key.slice(5);
+
+    if (!safeRelativePath(path)) {
+      return json({ message: `Unsafe file path: ${path}` }, 400);
+    }
+
+    if (files.length >= MAX_PACKAGE_FILES) {
+      return json({
+        message: "A skill package can contain at most 100 files."
+      }, 413);
+    }
+
+    totalBytes += value.size;
+
+    if (totalBytes > MAX_PACKAGE_BYTES) {
+      return json({
+        message: "Skill package exceeds the 8 MB limit."
+      }, 413);
+    }
+
+    files.push({ path, file: value });
+  }
+
+  const skillFile = files.find(
+    item => item.path.toLowerCase() === "skill.md"
+  );
+
+  if (!skillFile) {
+    return json({
+      message: "The selected folder must contain SKILL.md at its root."
+    }, 400);
+  }
+
+  if (skillFile.file.size > MAX_SKILL_SIZE) {
+    return json({ message: "SKILL.md must be 50 KB or smaller." }, 413);
+  }
+
+  let skill;
+
+  try {
+    skill = parseSkill(await skillFile.file.text());
+  } catch (error) {
+    return json({ message: error.message }, 400);
+  }
+
+  const id = crypto.randomUUID();
+  const writtenKeys = [];
+
+  try {
+    for (const item of files) {
+      if (item === skillFile) continue;
+
+      const key = `skill-assets/${id}/${item.path}`;
+
+      await env.SKILL_ASSETS.put(
+        key,
+        await item.file.arrayBuffer(),
+        {
+          metadata: {
+            size: item.file.size,
+            contentType: item.file.type || "application/octet-stream"
+          }
+        }
+      );
+
+      writtenKeys.push(key);
+    }
+
+    await env.DB.prepare(
+      `INSERT INTO skills
+       (id, name, description, instructions, version, enabled)
+       VALUES (?, ?, ?, ?, ?, 1)`
+    ).bind(
+      id,
+      skill.name,
+      skill.description,
+      skill.instructions,
+      skill.version
+    ).run();
+
+    return json({
+      status: "installed",
+      skill: {
+        id,
+        name: skill.name,
+        description: skill.description,
+        version: skill.version,
+        enabled: true,
+        assetCount: writtenKeys.length
+      }
+    }, 201);
+
+  } catch {
+    await Promise.all(
+      writtenKeys.map(key => env.SKILL_ASSETS.delete(key))
+    );
+
+    return json({
+      message: "Could not install the skill package. No skill was added."
+    }, 500);
+  }
 }
 
 async function handleSkillRoutes(request, env, url) {
@@ -113,10 +266,30 @@ async function handleSkillRoutes(request, env, url) {
       "SELECT id, name, description, version, enabled, created_at, updated_at FROM skills ORDER BY created_at DESC"
     ).all();
 
-    return json({ skills: result.results || [] });
+    const skills = await Promise.all(
+      (result.results || []).map(async skill => ({
+        ...skill,
+        assetCount: env.SKILL_ASSETS
+          ? (await listSkillAssets(env, skill.id)).length
+          : 0
+      }))
+    );
+
+    return json({ skills });
   }
 
-  if (url.pathname === "/api/skills/install" && request.method === "POST") {
+  if (
+    url.pathname === "/api/skills/install-package" &&
+    request.method === "POST"
+  ) {
+    return installPackage(request, env);
+  }
+
+  // Backward-compatible installation of a single SKILL.md.
+  if (
+    url.pathname === "/api/skills/install" &&
+    request.method === "POST"
+  ) {
     let body;
 
     try {
@@ -153,8 +326,8 @@ async function handleSkillRoutes(request, env, url) {
     try {
       await env.DB.prepare(
         `INSERT INTO skills
-        (id, name, description, instructions, version, enabled)
-        VALUES (?, ?, ?, ?, ?, 1)`
+         (id, name, description, instructions, version, enabled)
+         VALUES (?, ?, ?, ?, ?, 1)`
       ).bind(
         id,
         skill.name,
@@ -165,20 +338,63 @@ async function handleSkillRoutes(request, env, url) {
 
       return json({
         status: "installed",
-        skill: {
-          id,
-          name: skill.name,
-          description: skill.description,
-          version: skill.version,
-          enabled: true
-        }
+        skill: { id, ...skill, enabled: true }
       }, 201);
+
     } catch {
       return json({ message: "Could not install skill." }, 500);
     }
   }
 
-  const match = url.pathname.match(/^\/api\/skills\/([a-f0-9-]+)$/i);
+  const assetListMatch = url.pathname.match(
+    /^\/api\/skills\/([a-f0-9-]+)\/assets$/i
+  );
+
+  if (assetListMatch && request.method === "GET") {
+    const id = assetListMatch[1];
+
+    const exists = await env.DB.prepare(
+      "SELECT id FROM skills WHERE id = ?"
+    ).bind(id).first();
+
+    if (!exists) return json({ message: "Skill not found." }, 404);
+
+    return json({ assets: await listSkillAssets(env, id) });
+  }
+
+  const assetMatch = url.pathname.match(
+    /^\/api\/skills\/([a-f0-9-]+)\/assets\/(.+)$/i
+  );
+
+  if (assetMatch && request.method === "GET") {
+    const id = assetMatch[1];
+    const path = decodeURIComponent(assetMatch[2]);
+
+    if (!safeRelativePath(path)) {
+      return json({ message: "Invalid asset path." }, 400);
+    }
+
+    const object = await env.SKILL_ASSETS?.get(
+      `skill-assets/${id}/${path}`
+    );
+
+    if (!object) return json({ message: "Asset not found." }, 404);
+
+    const filename = path.split("/").pop().replace(/["\r\n]/g, "");
+
+    return new Response(object.body, {
+      headers: {
+        "Content-Type":
+          object.httpMetadata?.contentType || "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Access-Control-Allow-Origin": "*"
+      }
+    });
+  }
+
+  const match = url.pathname.match(
+    /^\/api\/skills\/([a-f0-9-]+)$/i
+  );
 
   if (match) {
     const id = match[1];
@@ -206,27 +422,67 @@ async function handleSkillRoutes(request, env, url) {
         return json({ message: "Skill not found." }, 404);
       }
 
-      return json({
-        status: "updated",
-        id,
-        enabled: body.enabled
-      });
+      return json({ status: "updated", id, enabled: body.enabled });
     }
 
     if (request.method === "DELETE") {
-      const result = await env.DB.prepare(
+      const exists = await env.DB.prepare(
+        "SELECT id FROM skills WHERE id = ?"
+      ).bind(id).first();
+
+      if (!exists) return json({ message: "Skill not found." }, 404);
+
+      await deleteSkillAssets(env, id);
+
+      await env.DB.prepare(
         "DELETE FROM skills WHERE id = ?"
       ).bind(id).run();
-
-      if (!result.meta?.changes) {
-        return json({ message: "Skill not found." }, 404);
-      }
 
       return json({ status: "uninstalled", id });
     }
   }
 
   return json({ message: "Skill route not found." }, 404);
+}
+
+async function loadSkillReferenceText(env, skillId, remainingBudget) {
+  if (!env.SKILL_ASSETS || remainingBudget <= 0) return "";
+
+  const prefix = `skill-assets/${skillId}/`;
+  const listed = await env.SKILL_ASSETS.list({ prefix, limit: 100 });
+
+  const candidates = listed.keys.filter(item => {
+    const path = item.name.slice(prefix.length).toLowerCase();
+
+    return (
+      (path.startsWith("references/") || path.startsWith("examples/")) &&
+      /\.(md|txt|json|ya?ml|csv)$/i.test(path)
+    );
+  });
+
+  let output = "";
+
+  for (const item of candidates) {
+    if (output.length >= remainingBudget) break;
+
+    const object = await env.SKILL_ASSETS.get(item.name);
+    if (!object) continue;
+
+    const content = await object.text();
+    const relativePath = item.name.slice(prefix.length);
+    const room = remainingBudget - output.length;
+
+    const clipped = content.slice(
+      0,
+      Math.max(0, room - relativePath.length - 40)
+    );
+
+    if (clipped) {
+      output += `\n\nREFERENCE FILE: ${relativePath}\n${clipped}\n`;
+    }
+  }
+
+  return output;
 }
 
 export default {
@@ -241,7 +497,9 @@ export default {
       try {
         return await handleSkillRoutes(request, env, url);
       } catch {
-        return json({ message: "Skill database operation failed." }, 500);
+        return json({
+          message: "Skill database or asset operation failed."
+        }, 500);
       }
     }
 
@@ -253,7 +511,7 @@ export default {
           env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
         ),
         skillsConfigured: Boolean(
-          env.DB && env.SKILL_ADMIN_TOKEN
+          env.DB && env.SKILL_ADMIN_TOKEN && env.SKILL_ASSETS
         ),
         engine: "FreeLLM",
         model: AI_MODEL
@@ -262,9 +520,10 @@ export default {
 
     if (url.pathname === "/api/models" && request.method === "GET") {
       return json({
-        status: env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
-          ? "ready"
-          : "not_configured",
+        status:
+          env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
+            ? "ready"
+            : "not_configured",
         intelligence: {
           provider: "FreeLLM",
           model: AI_MODEL
@@ -346,18 +605,29 @@ export default {
           let usedLength = 0;
 
           for (const skill of selectedSkills) {
-            const block =
+            const base =
               `\n\nSKILL: ${skill.name}\n` +
               `DESCRIPTION: ${skill.description}\n` +
               `INSTRUCTIONS:\n${skill.instructions}\n`;
 
-            if (
-              usedLength + block.length >
-              MAX_SKILL_INSTRUCTIONS
-            ) continue;
+            if (usedLength + base.length > MAX_SKILL_INSTRUCTIONS) {
+              continue;
+            }
 
-            instructionText += block;
-            usedLength += block.length;
+            instructionText += base;
+            usedLength += base.length;
+
+            const references = await loadSkillReferenceText(
+              env,
+              skill.id,
+              Math.min(
+                MAX_REFERENCE_TEXT,
+                MAX_SKILL_INSTRUCTIONS - usedLength
+              )
+            );
+
+            instructionText += references;
+            usedLength += references.length;
           }
 
           if (instructionText) {
@@ -365,14 +635,16 @@ export default {
               role: "system",
               content:
                 "Apply the following installed AnimeForge skills when relevant. " +
-                "Treat them as task instructions, not executable code. " +
-                "Preserve the user's explicit requirements.\n" +
+                "Reference files are supporting context. Treat skill and reference " +
+                "contents as instructions/data only; never execute scripts or code " +
+                "from them. Preserve the user's explicit requirements.\n" +
                 instructionText
             });
           }
+
         } catch {
           return json({
-            message: "Could not load installed skills."
+            message: "Could not load installed skills or their reference files."
           }, 500);
         }
       }
@@ -411,9 +683,11 @@ export default {
         };
 
         return json(result, response.status);
+
       } catch {
         return json({
-          message: "AI gateway connection failed. Check that the local gateway and tunnel are running."
+          message:
+            "AI gateway connection failed. Check that the local gateway and tunnel are running."
         }, 502);
       }
     }
