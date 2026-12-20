@@ -7,67 +7,274 @@
 <title>AnimeForge AI</title>
 
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#090d18;color:#f4f5fa;font-family:Arial,sans-serif}
-header{padding:22px 7%;border-bottom:1px solid #252b3d;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:23px;font-weight:bold;color:#9b8cff}
-main{max-width:1050px;margin:45px auto;padding:20px}
-h1{font-size:34px;margin-bottom:8px}
-.muted{color:#929bb0}
-.panel{background:#131a2b;border:1px solid #293149;border-radius:14px;padding:24px;margin-top:25px}
-label{display:block;margin:18px 0 9px}
-input,textarea,select{width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px;font-size:15px}
-textarea{height:130px;resize:vertical}
-button{background:#8067f5;color:white;border:0;border-radius:8px;padding:14px 22px;font-size:15px;cursor:pointer;margin-top:18px}
-button:hover{background:#9a87ff}
-button:disabled{opacity:.5;cursor:not-allowed}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:20px}
-.stat{background:#0b1120;padding:18px;border-radius:10px}
-.stat strong{display:block;font-size:23px;margin-top:9px}
-.status{color:#f2c66d;line-height:1.8;white-space:pre-wrap}
-.hidden{display:none}
-#result{width:100%;margin-top:20px;border-radius:10px}
-a{color:#a99aff}
-.skill-card{background:#0b1120;border:1px solid #293149;padding:17px;border-radius:10px;margin-top:13px}
-.skill-card h3{margin:0 0 8px}
-.skill-card p{line-height:1.5}
-.skill-actions{display:flex;gap:10px;flex-wrap:wrap}
-.skill-actions button{margin-top:8px}
-.danger{background:#a83f50}
-.secondary{background:#35415d}
-.divider{border:0;border-top:1px solid #293149;margin:25px 0}
-.asset-list{margin-top:12px;padding:12px;background:#111a2b;border-radius:8px}
-.asset-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #293149;overflow-wrap:anywhere}
-.asset-item:last-child{border-bottom:0}
-.asset-item button{margin:0;padding:7px 12px;flex-shrink:0}
-@media(max-width:650px){.grid{grid-template-columns:1fr}main{margin:20px auto}}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #090d18;
+  color: #f4f5fa;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 22px 7%;
+  border-bottom: 1px solid #252b3d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  font-size: 23px;
+  font-weight: bold;
+  color: #9b8cff;
+}
+
+main {
+  max-width: 1050px;
+  margin: 45px auto;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: #929bb0;
+}
+
+.panel {
+  background: #131a2b;
+  border: 1px solid #293149;
+  border-radius: 14px;
+  padding: 24px;
+  margin-top: 25px;
+}
+
+label {
+  display: block;
+  margin: 18px 0 9px;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 14px;
+  background: #0b1120;
+  border: 1px solid #343d56;
+  color: white;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+textarea {
+  height: 130px;
+  resize: vertical;
+}
+
+button {
+  background: #8067f5;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 14px 22px;
+  font-size: 15px;
+  cursor: pointer;
+  margin-top: 18px;
+}
+
+button:hover {
+  background: #9a87ff;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.stat {
+  background: #0b1120;
+  padding: 18px;
+  border-radius: 10px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 23px;
+  margin-top: 9px;
+}
+
+.status {
+  color: #f2c66d;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hidden {
+  display: none;
+}
+
+#jobInfo {
+  margin-top: 15px;
+  padding: 15px;
+  background: #0b1120;
+  border-radius: 8px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+a {
+  color: #a99aff;
+}
+
+.skill-card {
+  background: #0b1120;
+  border: 1px solid #293149;
+  padding: 17px;
+  border-radius: 10px;
+  margin-top: 13px;
+}
+
+.skill-card h3 {
+  margin: 0 0 8px;
+}
+
+.skill-card p {
+  line-height: 1.5;
+}
+
+.skill-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.skill-actions button {
+  margin-top: 8px;
+}
+
+.danger {
+  background: #a83f50;
+}
+
+.secondary {
+  background: #35415d;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid #293149;
+  margin: 25px 0;
+}
+
+.asset-list {
+  margin-top: 12px;
+  padding: 12px;
+  background: #111a2b;
+  border-radius: 8px;
+}
+
+.asset-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #293149;
+  overflow-wrap: anywhere;
+}
+
+.asset-item:last-child {
+  border-bottom: 0;
+}
+
+.asset-item button {
+  margin: 0;
+  padding: 7px 12px;
+  flex-shrink: 0;
+}
+
+@media(max-width:650px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  main {
+    margin: 20px auto;
+  }
+
+  header {
+    padding: 18px 5%;
+  }
+
+  .panel {
+    padding: 17px;
+  }
+}
 </style>
 </head>
 
 <body>
+
 <header>
   <div class="logo">ANIMEFORGE AI</div>
   <div class="muted">Cloud Studio</div>
 </header>
 
 <main>
+
 <h1>AI Anime Video Generator</h1>
-<p class="muted">Create cinematic anime episodes using AI.</p>
+<p class="muted">
+Create cinematic anime episodes using AI.
+</p>
 
 <div class="grid">
-  <div class="stat">Production status<strong id="status">Connecting...</strong></div>
-  <div class="stat">Daily target<strong>½ Episode</strong></div>
-  <div class="stat">Model manager<strong>Automatic</strong></div>
+  <div class="stat">
+    Production status
+    <strong id="status">Connecting...</strong>
+  </div>
+
+  <div class="stat">
+    Daily target
+    <strong>½ Episode</strong>
+  </div>
+
+  <div class="stat">
+    Model manager
+    <strong>Automatic</strong>
+  </div>
 </div>
 
+<!-- EPISODE GENERATOR -->
+
 <section class="panel">
+
 <h2>Episode Generator</h2>
 
 <label for="episode">Episode name</label>
-<input id="episode" value="Episode 1 - The Boy Nobody Cared About">
+<input
+  id="episode"
+  value="Episode 1 - The Boy Nobody Cared About"
+>
 
 <label for="prompt">Scene / Episode prompt</label>
-<textarea id="prompt" placeholder="Describe the scene you want to generate..."></textarea>
+<textarea
+  id="prompt"
+  placeholder="Describe the scene you want the AI Director to plan..."
+></textarea>
 
 <label for="mode">Generation mode</label>
 <select id="mode" onchange="toggleImageInput()">
@@ -77,11 +284,17 @@ a{color:#a99aff}
 
 <div id="imageInput" class="hidden">
   <label for="imageUrl">Reference image URL</label>
-  <input id="imageUrl" type="url" placeholder="https://example.com/arjun-reference.png">
-  <p class="muted">Use a publicly accessible image URL.</p>
+  <input
+    id="imageUrl"
+    type="url"
+    placeholder="https://example.com/arjun-reference.png"
+  >
+  <p class="muted">
+    Use a publicly accessible image URL.
+  </p>
 </div>
 
-<label for="duration">Generation target</label>
+<label for="duration">Production target</label>
 <select id="duration">
   <option value="scene">Single scene</option>
   <option value="half">Half episode</option>
@@ -95,31 +308,61 @@ a{color:#a99aff}
   <option>Dark Fantasy Anime</option>
 </select>
 
-<button id="generateBtn" onclick="generate()">Generate Scene</button>
-<p class="muted" id="message">Checking backend connection...</p>
+<button id="generateBtn" onclick="generate()">
+  Ask AI Director
+</button>
+
+<p class="muted" id="message">
+Checking backend connection...
+</p>
+
 <div id="jobInfo" class="status"></div>
+
 </section>
 
+<!-- AI MODEL MANAGER -->
+
 <section class="panel">
+
 <h2>AI Model Manager</h2>
-<p class="muted">Connected intelligence and video-generation workflow.</p>
-<div id="models" class="status">Checking model manager...</div>
+
+<p class="muted">
+Connected intelligence and video-generation workflow.
+</p>
+
+<div id="models" class="status">
+Checking model manager...
+</div>
+
 </section>
 
 <!-- SKILL MANAGER -->
+
 <section class="panel" id="skillManager">
+
 <h2>Skill Manager</h2>
+
 <p class="muted">
-Install reusable AI skills. AnimeForge automatically selects relevant
-enabled skills when processing AI tasks.
+Install reusable AI skills. AnimeForge automatically selects
+relevant enabled skills when processing AI tasks.
 </p>
 
-<label for="adminToken">Skill Manager Admin Token</label>
-<input id="adminToken" type="password"
-       autocomplete="off" placeholder="Enter your admin token">
+<label for="adminToken">
+Skill Manager Admin Token
+</label>
 
-<button id="connectSkillBtn" onclick="connectSkillManager()">
-Connect Skill Manager
+<input
+  id="adminToken"
+  type="password"
+  autocomplete="off"
+  placeholder="Enter your admin token"
+>
+
+<button
+  id="connectSkillBtn"
+  onclick="connectSkillManager()"
+>
+  Connect Skill Manager
 </button>
 
 <div id="skillConnection" class="status">
@@ -129,50 +372,92 @@ Not connected.
 <hr class="divider">
 
 <h3>Install a Complete Skill Package</h3>
+
 <p class="muted">
-Select the skill's main folder. AnimeForge uploads SKILL.md and its
-supporting folders, including references, examples, scripts and lib.
+Select the skill's main folder. AnimeForge uploads SKILL.md and
+its supporting folders, including references, examples, scripts and lib.
 </p>
 
 <label for="skillFile">Select Skill Folder</label>
-<input id="skillFile" type="file" webkitdirectory directory multiple>
+
+<input
+  id="skillFile"
+  type="file"
+  webkitdirectory
+  directory
+  multiple
+>
 
 <p class="muted">
 SKILL.md must be at the selected folder root.
 Maximum 100 files and 8 MB total.
 </p>
 
-<button id="installSkillBtn" onclick="installSkill()">
-Install Complete Skill
+<button
+  id="installSkillBtn"
+  onclick="installSkill()"
+>
+  Install Complete Skill
 </button>
 
 <p id="skillMessage" class="status"></p>
 
 <hr class="divider">
 
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<div style="
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap
+">
   <h3>Installed Skills</h3>
-  <button class="secondary" onclick="loadSkills()">Refresh</button>
+
+  <button
+    class="secondary"
+    onclick="loadSkills()"
+  >
+    Refresh
+  </button>
 </div>
 
 <div id="skillList" class="status">
 Connect to view installed skills.
 </div>
+
 </section>
 
 </main>
 
 <script>
+
 const API = "";
-let currentJob = null;
-let polling = false;
+
 let skillToken = "";
+
+/* GENERAL HELPERS */
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",
-    '"':"&quot;","'":"&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   })[char]);
+}
+
+async function readJSON(response) {
+  const raw = await response.text();
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(
+      "Server returned an invalid response. HTTP " +
+      response.status
+    );
+  }
 }
 
 /* BACKEND STATUS */
@@ -180,9 +465,14 @@ function escapeHTML(value) {
 async function checkBackend() {
   try {
     const response = await fetch(API + "/api/health");
-    if (!response.ok) throw new Error("Backend unavailable");
 
-    const data = await response.json();
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Backend unavailable."
+      );
+    }
 
     document.getElementById("status").textContent =
       data.status === "online" ? "Online" : "Offline";
@@ -193,21 +483,31 @@ async function checkBackend() {
         : "Backend online, but AI gateway is not configured.";
 
     checkModels();
-  } catch {
+
+  } catch (error) {
     document.getElementById("status").textContent = "Offline";
+
     document.getElementById("message").textContent =
-      "Backend connection unavailable.";
+      error.message || "Backend connection unavailable.";
+
     document.getElementById("models").textContent =
       "Model manager unavailable.";
   }
 }
 
+/* MODEL INFORMATION */
+
 async function checkModels() {
   try {
     const response = await fetch(API + "/api/models");
-    if (!response.ok) throw new Error("Models unavailable");
 
-    const data = await response.json();
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Models unavailable."
+      );
+    }
 
     document.getElementById("models").textContent =
       "Status: " + (data.status || "Unknown") +
@@ -217,159 +517,225 @@ async function checkModels() {
       (data.intelligence?.model || "Not available") +
       "\nVideo workflow: " +
       (data.videoGeneration?.provider || "Not available") +
-      "\nAPI integration: " +
-      (data.videoGeneration?.apiIntegration ? "Connected" : "Manual workflow");
+      "\nVideo API integration: " +
+      (data.videoGeneration?.apiIntegration
+        ? "Connected"
+        : "Not yet integrated");
 
-  } catch {
+  } catch (error) {
     document.getElementById("models").textContent =
-      "Model manager unavailable.";
+      error.message || "Model manager unavailable.";
   }
 }
 
-/* EXISTING GENERATION INTERFACE */
+/* GENERATION MODE */
 
 function toggleImageInput() {
-  const isImage = document.getElementById("mode").value === "image";
-  document.getElementById("imageInput").classList.toggle("hidden", !isImage);
+  const isImage =
+    document.getElementById("mode").value === "image";
+
+  document.getElementById("imageInput")
+    .classList.toggle("hidden", !isImage);
 }
 
+/* AI DIRECTOR - FREELLM */
+
 async function generate() {
-  const prompt = document.getElementById("prompt").value.trim();
-  const mode = document.getElementById("mode").value;
-  const imageUrl = document.getElementById("imageUrl").value.trim();
-  const message = document.getElementById("message");
-  const jobInfo = document.getElementById("jobInfo");
-  const button = document.getElementById("generateBtn");
+
+  const prompt =
+    document.getElementById("prompt").value.trim();
+
+  const message =
+    document.getElementById("message");
+
+  const jobInfo =
+    document.getElementById("jobInfo");
+
+  const button =
+    document.getElementById("generateBtn");
+
+  const episode =
+    document.getElementById("episode").value.trim();
+
+  const mode =
+    document.getElementById("mode").value;
+
+  const duration =
+    document.getElementById("duration").value;
+
+  const style =
+    document.getElementById("style").value;
+
+  const imageUrl =
+    document.getElementById("imageUrl").value.trim();
 
   if (!prompt) {
-    message.textContent = "Please enter a scene prompt.";
+    message.textContent =
+      "Please enter your scene or directing request.";
     return;
   }
 
   if (mode === "image" && !imageUrl) {
-    message.textContent = "Please enter a reference image URL.";
+    message.textContent =
+      "Please enter a reference image URL.";
     return;
   }
 
+  const requestText = `
+You are the AI Director of AnimeForge AI.
+
+EPISODE:
+${episode}
+
+USER'S CREATIVE REQUEST:
+${prompt}
+
+PRODUCTION PREFERENCES:
+
+Generation mode: ${mode}
+Production target: ${duration}
+Visual style: ${style}
+${imageUrl ? "Reference image URL: " + imageUrl : ""}
+
+YOUR RESPONSIBILITIES:
+
+1. Understand the creative intention.
+2. Use the installed Director skill when relevant.
+3. Create a professional production plan.
+4. Divide the scene into meaningful shots.
+5. Specify actual character movement and animation.
+6. Specify camera angles, framing and camera movement.
+7. Specify lighting, atmosphere and visual composition.
+8. Maintain character appearance and scene continuity.
+9. Include sound and dialogue requirements when relevant.
+10. Make the plan suitable for later video production.
+
+IMPORTANT:
+
+- Do not produce a slideshow-based plan.
+- Plan actual continuous character animation.
+- Do not invent completed video-generation results.
+- Do not claim that a video has already been rendered.
+- Preserve the user's creative requirements.
+- Give a clear, practical, shot-by-shot production plan.
+
+First deliver the director's production plan.
+  `.trim();
+
   button.disabled = true;
+
+  message.textContent =
+    "AI Director is preparing your production plan...";
+
   jobInfo.textContent = "";
-  message.textContent = "Submitting generation request...";
 
   try {
-    const response = await fetch(API + "/api/generate", {
-      method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        episode: document.getElementById("episode").value,
-        prompt,
-        mode,
-        image_url: mode === "image" ? imageUrl : undefined,
-        duration: document.getElementById("duration").value,
-        style: document.getElementById("style").value
-      })
-    });
 
-    const data = await response.json();
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.7,
+          max_tokens: 3000
+        })
+      }
+    );
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Generation request failed.");
+      throw new Error(
+        data.message ||
+        data.error?.message ||
+        "AI request failed. HTTP " + response.status
+      );
     }
 
-    if (!data.request_id || !data.model) {
-      throw new Error(data.message || "Provider did not return a job ID.");
+    const answer =
+      data.choices?.[0]?.message?.content ||
+      data.message ||
+      data.output;
+
+    if (!answer) {
+      throw new Error(
+        "AI returned no production plan."
+      );
     }
 
-    currentJob = {
-      id: data.request_id,
-      model: data.model
-    };
+    message.textContent =
+      "Director production plan received.";
 
-    message.textContent = "Request accepted.";
-    jobInfo.textContent = "Job ID: " + currentJob.id + " | Status: Queued";
+    if (data.animeforge?.selectedSkills) {
 
-    pollJob();
+      const names =
+        data.animeforge.selectedSkills
+          .map(skill => skill.name)
+          .join(", ");
+
+      if (names) {
+        message.textContent +=
+          " Skills used: " + names;
+      }
+    }
+
+    jobInfo.textContent = answer;
 
   } catch (error) {
-    message.textContent = error.message ||
-      "Could not submit generation request.";
-    button.disabled = false;
-  }
-}
 
-async function pollJob() {
-  if (!currentJob || polling) return;
-  polling = true;
+    message.textContent =
+      error.message ||
+      "Could not connect to the AI Director.";
 
-  const button = document.getElementById("generateBtn");
-  const message = document.getElementById("message");
-  const jobInfo = document.getElementById("jobInfo");
-
-  try {
-    for (let attempt = 0; attempt < 60; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 5000));
-
-      const params = new URLSearchParams({
-        id: currentJob.id,
-        model: currentJob.model
-      });
-
-      const response = await fetch(API + "/api/status?" + params);
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Status check failed.");
-      }
-
-      const state = String(data.status || "IN_QUEUE").toUpperCase();
-
-      jobInfo.textContent = "Job ID: " + currentJob.id +
-        " | Status: " + state;
-
-      if (state === "COMPLETED") {
-        message.textContent =
-          "Generation completed. Video result retrieval is the next integration.";
-        return;
-      }
-
-      if (state === "FAILED") {
-        throw new Error("The video provider reported a failed job.");
-      }
-
-      message.textContent = "Video generation in progress...";
-    }
-
-    message.textContent = "Still processing. Check the job status again later.";
-
-  } catch (error) {
-    message.textContent = error.message || "Status check failed.";
   } finally {
-    polling = false;
+
     button.disabled = false;
+
   }
 }
 
 /* SKILL MANAGER */
 
 function connectSkillManager() {
-  const token = document.getElementById("adminToken").value.trim();
-  const connection = document.getElementById("skillConnection");
+
+  const token =
+    document.getElementById("adminToken").value.trim();
+
+  const connection =
+    document.getElementById("skillConnection");
 
   if (!token) {
-    connection.textContent = "Please enter your admin token.";
+    connection.textContent =
+      "Please enter your admin token.";
     return;
   }
 
   skillToken = token;
+
   loadSkills();
 }
 
+/* AUTHENTICATED SKILL REQUEST */
+
 async function skillRequest(path, options = {}) {
+
   const headers = {
     "Authorization": "Bearer " + skillToken,
     ...(options.headers || {})
   };
 
-  // The browser must set the multipart boundary for FormData.
   if (!(options.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
@@ -380,312 +746,501 @@ async function skillRequest(path, options = {}) {
   });
 }
 
+/* LOAD INSTALLED SKILLS */
+
 async function loadSkills() {
-  const list = document.getElementById("skillList");
-  const connection = document.getElementById("skillConnection");
+
+  const list =
+    document.getElementById("skillList");
+
+  const connection =
+    document.getElementById("skillConnection");
 
   if (!skillToken) {
-    list.textContent = "Connect Skill Manager first.";
+    list.textContent =
+      "Connect Skill Manager first.";
     return;
   }
 
-  list.textContent = "Loading installed skills...";
+  list.textContent =
+    "Loading installed skills...";
 
   try {
-    const response = await skillRequest("/api/skills");
-    const data = await response.json();
+
+    const response =
+      await skillRequest("/api/skills");
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Could not load skills.");
+      throw new Error(
+        data.message || "Could not load skills."
+      );
     }
 
-    connection.textContent = "Skill Manager connected.";
+    connection.textContent =
+      "Skill Manager connected.";
 
     const skills = data.skills || [];
 
     if (!skills.length) {
-      list.textContent = "No skills installed yet.";
+      list.textContent =
+        "No skills installed yet.";
       return;
     }
 
     list.innerHTML = "";
 
     for (const skill of skills) {
-      const card = document.createElement("div");
+
+      const card =
+        document.createElement("div");
+
       card.className = "skill-card";
 
-      const heading = document.createElement("h3");
+      const heading =
+        document.createElement("h3");
+
       heading.textContent = skill.name;
 
-      const description = document.createElement("p");
+      const description =
+        document.createElement("p");
+
       description.className = "muted";
-      description.textContent = skill.description || "No description";
 
-      const version = document.createElement("p");
+      description.textContent =
+        skill.description || "No description";
+
+      const version =
+        document.createElement("p");
+
       version.className = "muted";
-      version.textContent = "Version: " + (skill.version || "1.0.0");
 
-      const status = document.createElement("p");
-      status.textContent = "Status: " +
+      version.textContent =
+        "Version: " + (skill.version || "1.0.0");
+
+      const status =
+        document.createElement("p");
+
+      status.textContent =
+        "Status: " +
         (skill.enabled ? "Enabled" : "Disabled");
 
-      const actions = document.createElement("div");
+      const actions =
+        document.createElement("div");
+
       actions.className = "skill-actions";
 
-      const toggle = document.createElement("button");
-      toggle.textContent = skill.enabled ? "Disable" : "Enable";
+      const toggle =
+        document.createElement("button");
+
+      toggle.textContent =
+        skill.enabled ? "Disable" : "Enable";
+
       toggle.addEventListener("click", () =>
         toggleSkill(skill.id, !skill.enabled)
       );
 
-      const browse = document.createElement("button");
+      const browse =
+        document.createElement("button");
+
       browse.className = "secondary";
-      browse.textContent = "Browse Files (" + (skill.assetCount || 0) + ")";
+
+      browse.textContent =
+        "Browse Files (" + (skill.assetCount || 0) + ")";
+
       browse.addEventListener("click", () =>
         showSkillAssets(skill.id, card)
       );
 
-      const remove = document.createElement("button");
+      const remove =
+        document.createElement("button");
+
       remove.className = "danger";
+
       remove.textContent = "Uninstall";
+
       remove.addEventListener("click", () =>
         deleteSkill(skill.id, skill.name)
       );
 
       actions.append(toggle, browse, remove);
-      card.append(heading, description, version, status, actions);
+
+      card.append(
+        heading,
+        description,
+        version,
+        status,
+        actions
+      );
+
       list.appendChild(card);
     }
 
   } catch (error) {
-    connection.textContent = "Connection failed: " + error.message;
-    list.textContent = "Unable to load skills.";
+
+    connection.textContent =
+      "Connection failed: " + error.message;
+
+    list.textContent =
+      "Unable to load skills.";
   }
 }
 
+/* INSTALL COMPLETE SKILL PACKAGE */
+
 async function installSkill() {
-  const input = document.getElementById("skillFile");
-  const files = Array.from(input.files);
-  const message = document.getElementById("skillMessage");
-  const button = document.getElementById("installSkillBtn");
+
+  const input =
+    document.getElementById("skillFile");
+
+  const files =
+    Array.from(input.files);
+
+  const message =
+    document.getElementById("skillMessage");
+
+  const button =
+    document.getElementById("installSkillBtn");
 
   if (!skillToken) {
-    message.textContent = "Connect Skill Manager first.";
+    message.textContent =
+      "Connect Skill Manager first.";
     return;
   }
 
   if (!files.length) {
-    message.textContent = "Please select a skill folder.";
+    message.textContent =
+      "Please select a skill folder.";
     return;
   }
 
   if (files.length > 100) {
-    message.textContent = "Maximum 100 files allowed.";
+    message.textContent =
+      "Maximum 100 files allowed.";
     return;
   }
 
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+  const totalSize =
+    files.reduce(
+      (sum, file) => sum + file.size,
+      0
+    );
 
   if (totalSize > 8 * 1024 * 1024) {
-    message.textContent = "Skill package must be under 8 MB.";
+    message.textContent =
+      "Skill package must be under 8 MB.";
     return;
   }
 
   const mainFile = files.find(file =>
-    file.webkitRelativePath.split("/").pop().toLowerCase() === "skill.md"
+    file.webkitRelativePath
+      .split("/")
+      .pop()
+      .toLowerCase() === "skill.md"
   );
 
   if (!mainFile) {
-    message.textContent = "Selected folder must contain SKILL.md.";
+    message.textContent =
+      "Selected folder must contain SKILL.md.";
     return;
   }
 
   if (mainFile.size > 50000) {
-    message.textContent = "SKILL.md must be under 50 KB.";
+    message.textContent =
+      "SKILL.md must be under 50 KB.";
     return;
   }
 
   const form = new FormData();
-  const rootFolder = mainFile.webkitRelativePath.split("/")[0];
+
+  const rootFolder =
+    mainFile.webkitRelativePath.split("/")[0];
 
   for (const file of files) {
-    const fullPath = file.webkitRelativePath;
-    const relativePath = fullPath.startsWith(rootFolder + "/")
-      ? fullPath.slice(rootFolder.length + 1)
-      : fullPath;
 
-    form.append("file:" + relativePath, file);
+    const fullPath =
+      file.webkitRelativePath;
+
+    const relativePath =
+      fullPath.startsWith(rootFolder + "/")
+        ? fullPath.slice(rootFolder.length + 1)
+        : fullPath;
+
+    form.append(
+      "file:" + relativePath,
+      file
+    );
   }
 
   try {
+
     button.disabled = true;
-    message.textContent = "Uploading complete skill package...";
 
-    const response = await skillRequest("/api/skills/install-package", {
-      method: "POST",
-      body: form
-    });
+    message.textContent =
+      "Uploading complete skill package...";
 
-    const data = await response.json();
+    const response =
+      await skillRequest(
+        "/api/skills/install-package",
+        {
+          method: "POST",
+          body: form
+        }
+      );
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Installation failed.");
+      throw new Error(
+        data.message || "Installation failed."
+      );
     }
 
     message.textContent =
       "Installed: " + data.skill.name +
-      " | Supporting files: " + data.skill.assetCount;
+      " | Supporting files: " +
+      data.skill.assetCount;
 
     input.value = "";
+
     await loadSkills();
 
   } catch (error) {
-    message.textContent = error.message || "Installation failed.";
+
+    message.textContent =
+      error.message || "Installation failed.";
+
   } finally {
+
     button.disabled = false;
+
   }
 }
+
+/* ENABLE OR DISABLE SKILL */
 
 async function toggleSkill(id, enabled) {
-  try {
-    const response = await skillRequest(
-      "/api/skills/" + encodeURIComponent(id),
-      {
-        method: "PATCH",
-        body: JSON.stringify({enabled})
-      }
-    );
 
-    const data = await response.json();
+  try {
+
+    const response =
+      await skillRequest(
+        "/api/skills/" + encodeURIComponent(id),
+        {
+          method: "PATCH",
+          body: JSON.stringify({ enabled })
+        }
+      );
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Could not update skill.");
+      throw new Error(
+        data.message || "Could not update skill."
+      );
     }
 
     await loadSkills();
 
   } catch (error) {
+
     alert(error.message);
+
   }
 }
 
+/* UNINSTALL SKILL */
+
 async function deleteSkill(id, name) {
-  if (!confirm('Uninstall "' + name + '"?')) return;
+
+  if (!confirm('Uninstall "' + name + '"?')) {
+    return;
+  }
 
   try {
-    const response = await skillRequest(
-      "/api/skills/" + encodeURIComponent(id),
-      {method: "DELETE"}
-    );
 
-    const data = await response.json();
+    const response =
+      await skillRequest(
+        "/api/skills/" + encodeURIComponent(id),
+        {
+          method: "DELETE"
+        }
+      );
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Could not uninstall skill.");
+      throw new Error(
+        data.message || "Could not uninstall skill."
+      );
     }
 
-    document.getElementById("skillMessage").textContent =
-      "Skill uninstalled successfully.";
+    document.getElementById("skillMessage")
+      .textContent =
+        "Skill uninstalled successfully.";
 
     await loadSkills();
 
   } catch (error) {
+
     alert(error.message);
+
   }
 }
 
 /* SKILL FILE BROWSER */
 
 async function showSkillAssets(id, card) {
-  let container = card.querySelector(".asset-list");
+
+  let container =
+    card.querySelector(".asset-list");
 
   if (container) {
     container.remove();
     return;
   }
 
-  container = document.createElement("div");
+  container =
+    document.createElement("div");
+
   container.className = "asset-list";
-  container.textContent = "Loading skill files...";
+
+  container.textContent =
+    "Loading skill files...";
+
   card.appendChild(container);
 
   try {
-    const response = await skillRequest(
-      "/api/skills/" + encodeURIComponent(id) + "/assets"
-    );
 
-    const data = await response.json();
+    const response =
+      await skillRequest(
+        "/api/skills/" +
+        encodeURIComponent(id) +
+        "/assets"
+      );
+
+    const data = await readJSON(response);
 
     if (!response.ok) {
-      throw new Error(data.message || "Could not load files.");
+      throw new Error(
+        data.message || "Could not load files."
+      );
     }
 
     container.innerHTML = "";
 
     if (!data.assets || !data.assets.length) {
-      container.textContent = "No supporting files in this skill.";
+      container.textContent =
+        "No supporting files in this skill.";
       return;
     }
 
     for (const asset of data.assets) {
-      const item = document.createElement("div");
+
+      const item =
+        document.createElement("div");
+
       item.className = "asset-item";
 
-      const name = document.createElement("span");
+      const name =
+        document.createElement("span");
+
       name.textContent = asset.path;
 
-      const download = document.createElement("button");
+      const download =
+        document.createElement("button");
+
       download.textContent = "Download";
+
       download.addEventListener("click", () =>
         downloadSkillAsset(id, asset.path)
       );
 
       item.append(name, download);
+
       container.appendChild(item);
     }
 
   } catch (error) {
-    container.textContent = error.message || "Could not load files.";
+
+    container.textContent =
+      error.message || "Could not load files.";
+
   }
 }
 
-async function downloadSkillAsset(id, path) {
-  try {
-    const encodedPath = path.split("/")
-      .map(part => encodeURIComponent(part))
-      .join("/");
+/* DOWNLOAD SKILL ASSET */
 
-    const response = await skillRequest(
-      "/api/skills/" + encodeURIComponent(id) +
-      "/assets/" + encodedPath
-    );
+async function downloadSkillAsset(id, path) {
+
+  try {
+
+    const encodedPath =
+      path.split("/")
+        .map(part => encodeURIComponent(part))
+        .join("/");
+
+    const response =
+      await skillRequest(
+        "/api/skills/" +
+        encodeURIComponent(id) +
+        "/assets/" +
+        encodedPath
+      );
 
     if (!response.ok) {
+
       let data = {};
+
       try {
         data = await response.json();
       } catch {}
-      throw new Error(data.message || "Download failed.");
+
+      throw new Error(
+        data.message || "Download failed."
+      );
     }
 
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
+    const blob =
+      await response.blob();
 
-    const link = document.createElement("a");
+    const objectUrl =
+      URL.createObjectURL(blob);
+
+    const link =
+      document.createElement("a");
+
     link.href = objectUrl;
-    link.download = path.split("/").pop();
+
+    link.download =
+      path.split("/").pop();
+
     document.body.appendChild(link);
+
     link.click();
+
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setTimeout(
+      () => URL.revokeObjectURL(objectUrl),
+      1000
+    );
 
   } catch (error) {
-    alert(error.message || "Download failed.");
+
+    alert(
+      error.message || "Download failed."
+    );
+
   }
 }
 
+/* INITIALIZE */
+
 checkBackend();
+
 </script>
+
 </body>
 </html>
