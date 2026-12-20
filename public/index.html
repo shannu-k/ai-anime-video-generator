@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -134,6 +133,23 @@ button:disabled {
   border-radius: 8px;
   max-height: 600px;
   overflow-y: auto;
+}
+
+#veoPrompt {
+  min-height: 260px;
+  height: 320px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.prompt-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prompt-actions button {
+  margin-top: 12px;
 }
 
 a {
@@ -318,6 +334,49 @@ Checking backend connection...
 
 <div id="jobInfo" class="status"></div>
 
+<section id="veoBuilder" class="hidden" style="margin-top:22px">
+  <hr class="divider">
+  <h3>Veo Prompt Builder</h3>
+  <p class="muted">
+    Convert the approved AI Director plan into a ready-to-paste prompt
+    for VeoAIFree. This prepares the prompt only; video generation happens
+    on the Veo website.
+  </p>
+
+  <button id="buildVeoBtn" onclick="buildVeoPrompt()">
+    Build Veo Prompt
+  </button>
+
+  <p id="veoMessage" class="status"></p>
+
+  <label for="veoPrompt">Veo-ready video prompt</label>
+  <textarea
+    id="veoPrompt"
+    placeholder="Your Veo prompt will appear here..."
+    readonly
+  ></textarea>
+
+  <div class="prompt-actions">
+    <button
+      id="copyVeoBtn"
+      class="secondary"
+      onclick="copyVeoPrompt()"
+      disabled
+    >
+      Copy Prompt
+    </button>
+
+    <button
+      id="rebuildVeoBtn"
+      class="secondary"
+      onclick="buildVeoPrompt()"
+      disabled
+    >
+      Rebuild Prompt
+    </button>
+  </div>
+</section>
+
 </section>
 
 <!-- AI MODEL MANAGER -->
@@ -428,12 +487,13 @@ Connect to view installed skills.
 </section>
 
 </main>
-
 <script>
 
 const API = "";
 
 let skillToken = "";
+let directorPlan = "";
+let latestVeoPrompt = "";
 
 /* GENERAL HELPERS */
 
@@ -691,7 +751,21 @@ First deliver the director's production plan.
       }
     }
 
+    directorPlan = answer;
     jobInfo.textContent = answer;
+
+    const veoBuilder =
+      document.getElementById("veoBuilder");
+
+    veoBuilder.classList.remove("hidden");
+
+    document.getElementById("veoPrompt").value = "";
+
+    document.getElementById("veoMessage").textContent =
+      "Director plan is ready. Build the Veo prompt when you are satisfied with the plan.";
+
+    document.getElementById("copyVeoBtn").disabled = true;
+    document.getElementById("rebuildVeoBtn").disabled = true;
 
   } catch (error) {
 
@@ -706,7 +780,231 @@ First deliver the director's production plan.
   }
 }
 
-/* SKILL MANAGER */
+/* VEO PROMPT BUILDER */
+
+async function buildVeoPrompt() {
+
+  if (!directorPlan) {
+    document.getElementById("veoMessage").textContent =
+      "Generate a director production plan first.";
+    return;
+  }
+
+  const button =
+    document.getElementById("buildVeoBtn");
+
+  const message =
+    document.getElementById("veoMessage");
+
+  const output =
+    document.getElementById("veoPrompt");
+
+  const copyButton =
+    document.getElementById("copyVeoBtn");
+
+  const rebuildButton =
+    document.getElementById("rebuildVeoBtn");
+
+  button.disabled = true;
+  copyButton.disabled = true;
+  rebuildButton.disabled = true;
+
+  message.textContent =
+    "AI is converting the direction sheet into a Veo-ready prompt...";
+
+  output.value = "";
+
+  const episode =
+    document.getElementById("episode").value.trim();
+
+  const style =
+    document.getElementById("style").value;
+
+  const mode =
+    document.getElementById("mode").value;
+
+  const imageUrl =
+    document.getElementById("imageUrl").value.trim();
+
+  const requestText = `
+You are AnimeForge AI's specialist Veo prompt engineer.
+
+Convert the AI Director's production plan below into ONE polished,
+ready-to-paste video-generation prompt for VeoAIFree.
+
+EPISODE:
+${episode}
+
+VISUAL STYLE:
+${style}
+
+GENERATION MODE:
+${mode}
+
+REFERENCE IMAGE:
+${imageUrl || "No reference image URL supplied."}
+
+AI DIRECTOR'S APPROVED PRODUCTION PLAN:
+${directorPlan}
+
+OUTPUT REQUIREMENTS:
+
+1. Return only the final prompt that the user should paste into Veo.
+   Do not add an introduction, analysis, checklist, or explanation.
+
+2. Preserve the director's story, character design, setting, mood,
+   visual style, lighting, timing, and important action.
+
+3. The target is one continuous animated video, not a slideshow,
+   montage of still images, or a sequence of disconnected shots.
+
+4. Translate the planned shot progression into one coherent camera move.
+   If the plan describes multiple shot framings, connect them with smooth
+   continuous camera movement and natural reframing, without hard cuts.
+
+5. Describe visible motion throughout the clip: believable walk cycle,
+   foot contact, weight transfer, torso movement, arm swing, hair and
+   clothing reacting to wind, facial micro-expressions, and rain/puddles
+   where specified. Avoid freezing the character.
+
+6. Keep the same character identity in every frame: same face, age,
+   hairstyle, skin tone, body proportions, scar, clothing and accessories
+   as specified by the director. Do not redesign or duplicate the character.
+
+7. Keep the environment, weather, time of day, and lighting consistent.
+
+8. Specify vertical 9:16 composition and 1080x1920 output when supported.
+   Preserve the planned duration; do not invent a different duration.
+
+9. Include cinematic Japanese anime rendering, detailed anatomy,
+   refined linework, professional cel shading, and coherent motion.
+
+10. Do not request impossible production features such as a reusable
+    3D rig, spline export, or actual physics simulation. Describe the
+    visible result those techniques are intended to achieve.
+
+11. End with a concise negative instruction section preventing:
+    still frames, slideshow transitions, frozen characters, choppy motion,
+    face morphing, identity drift, duplicated limbs, extra fingers,
+    ghosting, double exposure, flicker, sudden wardrobe changes,
+    distorted anatomy, unwanted text, logos, and watermarks.
+
+12. Do not add dialogue or audio unless the director's plan requires it.
+    Do not invent speech.
+
+Make the prompt specific and executable for a text-to-video or
+image-to-video model. If a reference image is supplied, instruct Veo
+to use it as the identity and appearance reference without changing
+the character.
+  `.trim();
+
+  try {
+
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.45,
+          max_tokens: 2500
+        })
+      }
+    );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message ||
+        data.error?.message ||
+        "Veo prompt request failed. HTTP " + response.status
+      );
+    }
+
+    const prompt =
+      data.choices?.[0]?.message?.content ||
+      data.message ||
+      data.output;
+
+    if (!prompt || !String(prompt).trim()) {
+      throw new Error("AI returned an empty Veo prompt.");
+    }
+
+    latestVeoPrompt = String(prompt).trim();
+
+    output.value = latestVeoPrompt;
+
+    message.textContent =
+      "Veo prompt is ready. Copy it and paste it into VeoAIFree.";
+
+    copyButton.disabled = false;
+    rebuildButton.disabled = false;
+
+  } catch (error) {
+
+    message.textContent =
+      error.message || "Could not build the Veo prompt.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+
+/* COPY VEO PROMPT */
+
+async function copyVeoPrompt() {
+
+  const prompt =
+    document.getElementById("veoPrompt").value.trim();
+
+  const message =
+    document.getElementById("veoMessage");
+
+  if (!prompt) {
+    message.textContent =
+      "There is no prompt to copy yet.";
+    return;
+  }
+
+  try {
+
+    await navigator.clipboard.writeText(prompt);
+
+    message.textContent =
+      "Copied. Paste the prompt into VeoAIFree.";
+
+  } catch {
+
+    const output =
+      document.getElementById("veoPrompt");
+
+    output.focus();
+    output.select();
+
+    const copied =
+      document.execCommand("copy");
+
+    message.textContent = copied
+      ? "Copied. Paste the prompt into VeoAIFree."
+      : "Copy was blocked by the browser. Select the prompt and copy it manually.";
+
+  }
+}
+  /* SKILL MANAGER */
 
 function connectSkillManager() {
 
