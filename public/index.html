@@ -519,8 +519,7 @@ async function readJSON(response) {
     );
   }
 }
-
-/* BACKEND STATUS */
+  /* BACKEND STATUS */
 
 async function checkBackend() {
   try {
@@ -783,153 +782,82 @@ First deliver the director's production plan.
 /* VEO PROMPT BUILDER */
 
 async function buildVeoPrompt() {
-
   if (!directorPlan) {
     document.getElementById("veoMessage").textContent =
       "Generate a director production plan first.";
     return;
   }
 
-  const button =
-    document.getElementById("buildVeoBtn");
-
-  const message =
-    document.getElementById("veoMessage");
-
-  const output =
-    document.getElementById("veoPrompt");
-
-  const copyButton =
-    document.getElementById("copyVeoBtn");
-
-  const rebuildButton =
-    document.getElementById("rebuildVeoBtn");
+  const button = document.getElementById("buildVeoBtn");
+  const message = document.getElementById("veoMessage");
+  const output = document.getElementById("veoPrompt");
+  const copyButton = document.getElementById("copyVeoBtn");
+  const rebuildButton = document.getElementById("rebuildVeoBtn");
 
   button.disabled = true;
   copyButton.disabled = true;
   rebuildButton.disabled = true;
-
-  message.textContent =
-    "AI is converting the direction sheet into a Veo-ready prompt...";
-
+  message.textContent = "Building a compact Veo prompt...";
   output.value = "";
 
-  const episode =
-    document.getElementById("episode").value.trim();
+  // Keep the request comfortably below common gateway message limits.
+  const compactPlan = directorPlan.slice(0, 4000);
 
-  const style =
-    document.getElementById("style").value;
+  const requestText = `Create one ready-to-paste Veo video prompt from this director plan.
 
-  const mode =
-    document.getElementById("mode").value;
+Episode: ${document.getElementById("episode").value.trim()}
+Visual style: ${document.getElementById("style").value}
 
-  const imageUrl =
-    document.getElementById("imageUrl").value.trim();
+Director plan:
+${compactPlan}
 
-  const requestText = `
-You are AnimeForge AI's specialist Veo prompt engineer.
+Prompt requirements:
+- Preserve the story, character identity, clothing, environment, mood and dawn lighting.
+- Show genuine continuous Japanese anime animation, not still images or a slideshow.
+- Start with the camera behind Arjun, follow his natural walk, smoothly move to a side/three-quarter view, then finish on his eyes. Keep the camera movement coherent.
+- Show continuous walking motion: foot contact, weight transfer, arm swing, shoulders, hair, clothing and backpack moving naturally.
+- Keep Arjun's face, hairstyle, age, skin tone, body proportions and outfit consistent in every frame.
+- Keep the Hyderabad street, background pedestrians, weather and lighting consistent.
+- Use vertical 9:16 framing when supported. Preserve the director plan's duration.
+- Do not invent dialogue or audio. The Telugu narration can be added separately.
+- Avoid frozen frames, slideshow transitions, choppy movement, face morphing, identity drift, duplicated limbs, ghosting, flicker, distorted anatomy, text, logos and watermarks.
 
-Convert the AI Director's production plan below into ONE polished,
-ready-to-paste video-generation prompt for VeoAIFree.
-
-EPISODE:
-${episode}
-
-VISUAL STYLE:
-${style}
-
-GENERATION MODE:
-${mode}
-
-REFERENCE IMAGE:
-${imageUrl || "No reference image URL supplied."}
-
-AI DIRECTOR'S APPROVED PRODUCTION PLAN:
-${directorPlan}
-
-OUTPUT REQUIREMENTS:
-
-1. Return only the final prompt that the user should paste into Veo.
-   Do not add an introduction, analysis, checklist, or explanation.
-
-2. Preserve the director's story, character design, setting, mood,
-   visual style, lighting, timing, and important action.
-
-3. The target is one continuous animated video, not a slideshow,
-   montage of still images, or a sequence of disconnected shots.
-
-4. Translate the planned shot progression into one coherent camera move.
-   If the plan describes multiple shot framings, connect them with smooth
-   continuous camera movement and natural reframing, without hard cuts.
-
-5. Describe visible motion throughout the clip: believable walk cycle,
-   foot contact, weight transfer, torso movement, arm swing, hair and
-   clothing reacting to wind, facial micro-expressions, and rain/puddles
-   where specified. Avoid freezing the character.
-
-6. Keep the same character identity in every frame: same face, age,
-   hairstyle, skin tone, body proportions, scar, clothing and accessories
-   as specified by the director. Do not redesign or duplicate the character.
-
-7. Keep the environment, weather, time of day, and lighting consistent.
-
-8. Specify vertical 9:16 composition and 1080x1920 output when supported.
-   Preserve the planned duration; do not invent a different duration.
-
-9. Include cinematic Japanese anime rendering, detailed anatomy,
-   refined linework, professional cel shading, and coherent motion.
-
-10. Do not request impossible production features such as a reusable
-    3D rig, spline export, or actual physics simulation. Describe the
-    visible result those techniques are intended to achieve.
-
-11. End with a concise negative instruction section preventing:
-    still frames, slideshow transitions, frozen characters, choppy motion,
-    face morphing, identity drift, duplicated limbs, extra fingers,
-    ghosting, double exposure, flicker, sudden wardrobe changes,
-    distorted anatomy, unwanted text, logos, and watermarks.
-
-12. Do not add dialogue or audio unless the director's plan requires it.
-    Do not invent speech.
-
-Make the prompt specific and executable for a text-to-video or
-image-to-video model. If a reference image is supplied, instruct Veo
-to use it as the identity and appearance reference without changing
-the character.
-  `.trim();
+Return only the final Veo prompt. Keep it concise, specific and usable.`;
 
   try {
+    const response = await fetch(API + "/api/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [{ role: "user", content: requestText }],
+        temperature: 0.4,
+        max_tokens: 1000
+      })
+    });
 
-    const response = await fetch(
-      API + "/api/ai/chat",
-      {
-        method: "POST",
+    const raw = await response.text();
+    let data;
 
-        headers: {
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-          messages: [
-            {
-              role: "user",
-              content: requestText
-            }
-          ],
-
-          temperature: 0.45,
-          max_tokens: 2500
-        })
-      }
-    );
-
-    const data = await readJSON(response);
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        "AI gateway returned a non-JSON response (HTTP " +
+        response.status + ")."
+      );
+    }
 
     if (!response.ok) {
-      throw new Error(
+      const detail =
         data.message ||
         data.error?.message ||
-        "Veo prompt request failed. HTTP " + response.status
+        data.error ||
+        "HTTP " + response.status;
+
+      throw new Error(
+        typeof detail === "string"
+          ? detail
+          : JSON.stringify(detail)
       );
     }
 
@@ -943,11 +871,10 @@ the character.
     }
 
     latestVeoPrompt = String(prompt).trim();
-
     output.value = latestVeoPrompt;
 
     message.textContent =
-      "Veo prompt is ready. Copy it and paste it into VeoAIFree.";
+      "Veo prompt generated. Copy it into VeoAIFree.";
 
     copyButton.disabled = false;
     rebuildButton.disabled = false;
@@ -963,8 +890,7 @@ the character.
 
   }
 }
-
-/* COPY VEO PROMPT */
+  /* COPY VEO PROMPT */
 
 async function copyVeoPrompt() {
 
@@ -1004,7 +930,8 @@ async function copyVeoPrompt() {
 
   }
 }
-  /* SKILL MANAGER */
+
+/* SKILL MANAGER */
 
 function connectSkillManager() {
 
@@ -1315,8 +1242,7 @@ async function installSkill() {
 
   }
 }
-
-/* ENABLE OR DISABLE SKILL */
+  /* ENABLE OR DISABLE SKILL */
 
 async function toggleSkill(id, enabled) {
 
