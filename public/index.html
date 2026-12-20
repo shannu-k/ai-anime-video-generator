@@ -36,6 +36,10 @@ a{color:#a99aff}
 .danger{background:#a83f50}
 .secondary{background:#35415d}
 .divider{border:0;border-top:1px solid #293149;margin:25px 0}
+.asset-list{margin-top:12px;padding:12px;background:#111a2b;border-radius:8px}
+.asset-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #293149;overflow-wrap:anywhere}
+.asset-item:last-child{border-bottom:0}
+.asset-item button{margin:0;padding:7px 12px;flex-shrink:0}
 @media(max-width:650px){.grid{grid-template-columns:1fr}main{margin:20px auto}}
 </style>
 </head>
@@ -124,16 +128,22 @@ Not connected.
 
 <hr class="divider">
 
-<h3>Install a Skill</h3>
+<h3>Install a Complete Skill Package</h3>
 <p class="muted">
-Upload a compatible Markdown skill file containing YAML frontmatter.
+Select the skill's main folder. AnimeForge uploads SKILL.md and its
+supporting folders, including references, examples, scripts and lib.
 </p>
 
-<label for="skillFile">Select SKILL.md</label>
-<input id="skillFile" type="file" accept=".md,text/markdown">
+<label for="skillFile">Select Skill Folder</label>
+<input id="skillFile" type="file" webkitdirectory directory multiple>
+
+<p class="muted">
+SKILL.md must be at the selected folder root.
+Maximum 100 files and 8 MB total.
+</p>
 
 <button id="installSkillBtn" onclick="installSkill()">
-Install Skill
+Install Complete Skill
 </button>
 
 <p id="skillMessage" class="status"></p>
@@ -354,13 +364,19 @@ function connectSkillManager() {
 }
 
 async function skillRequest(path, options = {}) {
+  const headers = {
+    "Authorization": "Bearer " + skillToken,
+    ...(options.headers || {})
+  };
+
+  // The browser must set the multipart boundary for FormData.
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+
   return fetch(API + path, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + skillToken,
-      ...(options.headers || {})
-    }
+    headers
   });
 }
 
@@ -422,6 +438,13 @@ async function loadSkills() {
         toggleSkill(skill.id, !skill.enabled)
       );
 
+      const browse = document.createElement("button");
+      browse.className = "secondary";
+      browse.textContent = "Browse Files (" + (skill.assetCount || 0) + ")";
+      browse.addEventListener("click", () =>
+        showSkillAssets(skill.id, card)
+      );
+
       const remove = document.createElement("button");
       remove.className = "danger";
       remove.textContent = "Uninstall";
@@ -429,7 +452,7 @@ async function loadSkills() {
         deleteSkill(skill.id, skill.name)
       );
 
-      actions.append(toggle, remove);
+      actions.append(toggle, browse, remove);
       card.append(heading, description, version, status, actions);
       list.appendChild(card);
     }
@@ -441,7 +464,8 @@ async function loadSkills() {
 }
 
 async function installSkill() {
-  const file = document.getElementById("skillFile").files[0];
+  const input = document.getElementById("skillFile");
+  const files = Array.from(input.files);
   const message = document.getElementById("skillMessage");
   const button = document.getElementById("installSkillBtn");
 
@@ -450,25 +474,56 @@ async function installSkill() {
     return;
   }
 
-  if (!file || !file.name.toLowerCase().endsWith(".md")) {
-    message.textContent = "Please select a Markdown .md skill file.";
+  if (!files.length) {
+    message.textContent = "Please select a skill folder.";
     return;
   }
 
-  if (file.size > 50000) {
-    message.textContent = "Skill file must be under 50 KB.";
+  if (files.length > 100) {
+    message.textContent = "Maximum 100 files allowed.";
     return;
+  }
+
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+
+  if (totalSize > 8 * 1024 * 1024) {
+    message.textContent = "Skill package must be under 8 MB.";
+    return;
+  }
+
+  const mainFile = files.find(file =>
+    file.webkitRelativePath.split("/").pop().toLowerCase() === "skill.md"
+  );
+
+  if (!mainFile) {
+    message.textContent = "Selected folder must contain SKILL.md.";
+    return;
+  }
+
+  if (mainFile.size > 50000) {
+    message.textContent = "SKILL.md must be under 50 KB.";
+    return;
+  }
+
+  const form = new FormData();
+  const rootFolder = mainFile.webkitRelativePath.split("/")[0];
+
+  for (const file of files) {
+    const fullPath = file.webkitRelativePath;
+    const relativePath = fullPath.startsWith(rootFolder + "/")
+      ? fullPath.slice(rootFolder.length + 1)
+      : fullPath;
+
+    form.append("file:" + relativePath, file);
   }
 
   try {
     button.disabled = true;
-    message.textContent = "Installing skill...";
+    message.textContent = "Uploading complete skill package...";
 
-    const content = await file.text();
-
-    const response = await skillRequest("/api/skills/install", {
+    const response = await skillRequest("/api/skills/install-package", {
       method: "POST",
-      body: JSON.stringify({content})
+      body: form
     });
 
     const data = await response.json();
@@ -478,14 +533,14 @@ async function installSkill() {
     }
 
     message.textContent =
-      "Successfully installed: " + (data.skill?.name || file.name);
+      "Installed: " + data.skill.name +
+      " | Supporting files: " + data.skill.assetCount;
 
-    document.getElementById("skillFile").value = "";
-
+    input.value = "";
     await loadSkills();
 
   } catch (error) {
-    message.textContent = error.message;
+    message.textContent = error.message || "Installation failed.";
   } finally {
     button.disabled = false;
   }
@@ -536,6 +591,97 @@ async function deleteSkill(id, name) {
 
   } catch (error) {
     alert(error.message);
+  }
+}
+
+/* SKILL FILE BROWSER */
+
+async function showSkillAssets(id, card) {
+  let container = card.querySelector(".asset-list");
+
+  if (container) {
+    container.remove();
+    return;
+  }
+
+  container = document.createElement("div");
+  container.className = "asset-list";
+  container.textContent = "Loading skill files...";
+  card.appendChild(container);
+
+  try {
+    const response = await skillRequest(
+      "/api/skills/" + encodeURIComponent(id) + "/assets"
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Could not load files.");
+    }
+
+    container.innerHTML = "";
+
+    if (!data.assets || !data.assets.length) {
+      container.textContent = "No supporting files in this skill.";
+      return;
+    }
+
+    for (const asset of data.assets) {
+      const item = document.createElement("div");
+      item.className = "asset-item";
+
+      const name = document.createElement("span");
+      name.textContent = asset.path;
+
+      const download = document.createElement("button");
+      download.textContent = "Download";
+      download.addEventListener("click", () =>
+        downloadSkillAsset(id, asset.path)
+      );
+
+      item.append(name, download);
+      container.appendChild(item);
+    }
+
+  } catch (error) {
+    container.textContent = error.message || "Could not load files.";
+  }
+}
+
+async function downloadSkillAsset(id, path) {
+  try {
+    const encodedPath = path.split("/")
+      .map(part => encodeURIComponent(part))
+      .join("/");
+
+    const response = await skillRequest(
+      "/api/skills/" + encodeURIComponent(id) +
+      "/assets/" + encodedPath
+    );
+
+    if (!response.ok) {
+      let data = {};
+      try {
+        data = await response.json();
+      } catch {}
+      throw new Error(data.message || "Download failed.");
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = path.split("/").pop();
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+  } catch (error) {
+    alert(error.message || "Download failed.");
   }
 }
 
