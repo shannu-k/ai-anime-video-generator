@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AnimeForge AI</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090d18;color:#f4f5fa;font-family:Arial,sans-serif}
@@ -17,7 +18,7 @@ h1{font-size:34px;margin-bottom:8px}
 label{display:block;margin:18px 0 9px}
 input,textarea,select{width:100%;padding:14px;background:#0b1120;border:1px solid #343d56;color:white;border-radius:8px;font-size:15px}
 textarea{height:130px;resize:vertical}
-button{background:#8067f5;color:white;border:0;border-radius:8px;padding:14px 22px;font-size:15px;cursor:pointer;margin-top:18px}
+button{background:#8067f5;color:white;border:0;border-radius:8px;padding:12px 18px;font-size:14px;cursor:pointer;margin-top:12px}
 button:hover{background:#9a87ff}
 button:disabled{opacity:.5;cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:20px}
@@ -25,15 +26,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .stat strong{display:block;font-size:23px;margin-top:9px}
 .status{color:#f2c66d;line-height:1.8}
 .hidden{display:none}
-#result{width:100%;margin-top:20px;border-radius:10px}
-a{color:#a99aff}
+hr{border:0;border-top:1px solid #293149;margin:25px 0}
+.skill-card{background:#0b1120;padding:16px;border-radius:10px;margin-top:12px}
+.skill-card p{margin-bottom:8px}
+.danger{background:#b54455}
+.secondary{background:#35415d}
 @media(max-width:650px){.grid{grid-template-columns:1fr}main{margin:20px auto}}
 </style>
 </head>
+
 <body>
 <header>
-<div class="logo">ANIMEFORGE AI</div>
-<div class="muted">Cloud Studio</div>
+  <div class="logo">ANIMEFORGE AI</div>
+  <div class="muted">Cloud Studio</div>
 </header>
 
 <main>
@@ -41,9 +46,9 @@ a{color:#a99aff}
 <p class="muted">Create cinematic anime episodes using AI.</p>
 
 <div class="grid">
-<div class="stat">Production status<strong id="status">Connecting...</strong></div>
-<div class="stat">Daily target<strong>½ Episode</strong></div>
-<div class="stat">Model manager<strong>Automatic</strong></div>
+  <div class="stat">Production status<strong id="status">Connecting...</strong></div>
+  <div class="stat">Daily target<strong>½ Episode</strong></div>
+  <div class="stat">Model manager<strong>Automatic</strong></div>
 </div>
 
 <section class="panel">
@@ -57,28 +62,27 @@ a{color:#a99aff}
 
 <label for="mode">Generation mode</label>
 <select id="mode" onchange="toggleImageInput()">
-<option value="text">Text to Video</option>
-<option value="image">Image to Video</option>
+  <option value="text">Text to Video</option>
+  <option value="image">Image to Video</option>
 </select>
 
 <div id="imageInput" class="hidden">
-<label for="imageUrl">Reference image URL</label>
-<input id="imageUrl" type="url" placeholder="https://example.com/arjun-reference.png">
-<p class="muted">Use a publicly accessible image URL.</p>
+  <label for="imageUrl">Reference image URL</label>
+  <input id="imageUrl" type="url" placeholder="https://example.com/arjun-reference.png">
 </div>
 
 <label for="duration">Generation target</label>
 <select id="duration">
-<option value="scene">Single scene</option>
-<option value="half">Half episode</option>
-<option value="full">Full episode</option>
+  <option value="scene">Single scene</option>
+  <option value="half">Half episode</option>
+  <option value="full">Full episode</option>
 </select>
 
 <label for="style">Visual style</label>
 <select id="style">
-<option>Japanese Cinematic Anime</option>
-<option>Realistic Anime</option>
-<option>Dark Fantasy Anime</option>
+  <option>Japanese Cinematic Anime</option>
+  <option>Realistic Anime</option>
+  <option>Dark Fantasy Anime</option>
 </select>
 
 <button id="generateBtn" onclick="generate()">Generate Scene</button>
@@ -88,15 +92,61 @@ a{color:#a99aff}
 
 <section class="panel">
 <h2>AI Model Manager</h2>
-<p class="muted">Connected provider and model availability.</p>
+<p class="muted">AI planning through FreeLLM. Video generation currently uses the manual Veo workflow.</p>
 <div id="models" class="status">Checking model manager...</div>
+</section>
+
+<!-- SKILL MANAGER -->
+<section class="panel" id="skillManager">
+<h2>Skill Manager</h2>
+<p class="muted">
+Install and manage AI skills. AnimeForge can automatically select
+relevant enabled skills when handling your requests.
+</p>
+
+<label for="adminToken">Admin Token</label>
+<input id="adminToken" type="password" autocomplete="off"
+placeholder="Enter Skill Manager admin token">
+
+<button onclick="connectSkillManager()">Connect</button>
+<div id="skillConnection" class="status">Not connected.</div>
+
+<hr>
+
+<h3>Install a Skill</h3>
+<p class="muted">Upload a compatible SKILL.md file.</p>
+
+<label for="skillFile">Choose skill file</label>
+<input id="skillFile" type="file" accept=".md,text/markdown">
+
+<button id="installSkillBtn" onclick="installSkill()">Install Skill</button>
+<p id="skillMessage" class="status"></p>
+
+<hr>
+
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <h3>Installed Skills</h3>
+  <button class="secondary" onclick="loadSkills()">Refresh</button>
+</div>
+
+<div id="skillList" class="status">
+Connect to view installed skills.
+</div>
 </section>
 </main>
 
 <script>
 const API = "";
+let skillToken = "";
 let currentJob = null;
 let polling = false;
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[char]);
+}
 
 async function checkBackend() {
   try {
@@ -109,12 +159,12 @@ async function checkBackend() {
       data.status === "online" ? "Online" : "Offline";
 
     document.getElementById("message").textContent =
-      data.falConfigured
-        ? "Backend connected. fal API configured."
-        : "Backend online, but fal API key is missing.";
+      data.aiConfigured
+        ? "Backend connected. FreeLLM configured."
+        : "Backend online. AI gateway needs configuration.";
 
     checkModels();
-  } catch {
+  } catch (error) {
     document.getElementById("status").textContent = "Offline";
     document.getElementById("message").textContent =
       "Backend connection unavailable.";
@@ -129,30 +179,15 @@ async function checkModels() {
     if (!response.ok) throw new Error("Models unavailable");
 
     const data = await response.json();
-    const container = document.getElementById("models");
 
-    if (!Array.isArray(data.models) || !data.models.length) {
-      container.textContent = "No models configured.";
-      return;
-    }
-
-    container.innerHTML =
-      "<strong>Provider: fal.ai</strong><br>" +
-      data.models.map(model =>
-        "• " + escapeHTML(model.id) +
-        " — " + escapeHTML(model.mode)
-      ).join("<br>");
+    document.getElementById("models").textContent =
+      typeof data === "object"
+        ? JSON.stringify(data, null, 2)
+        : String(data);
   } catch {
     document.getElementById("models").textContent =
       "Model manager unavailable.";
   }
-}
-
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",
-    '"':"&quot;","'":"&#39;"
-  })[char]);
 }
 
 function toggleImageInput() {
@@ -160,117 +195,186 @@ function toggleImageInput() {
   document.getElementById("imageInput").classList.toggle("hidden", !isImage);
 }
 
+/* Existing generation interface */
 async function generate() {
   const prompt = document.getElementById("prompt").value.trim();
-  const mode = document.getElementById("mode").value;
-  const imageUrl = document.getElementById("imageUrl").value.trim();
   const message = document.getElementById("message");
-  const jobInfo = document.getElementById("jobInfo");
-  const button = document.getElementById("generateBtn");
 
   if (!prompt) {
     message.textContent = "Please enter a scene prompt.";
     return;
   }
 
-  if (mode === "image" && !imageUrl) {
-    message.textContent = "Please enter a reference image URL.";
+  message.textContent =
+    "Video generation is not connected yet. Use the AI planning workflow first.";
+}
+
+/* SKILL MANAGER */
+
+function connectSkillManager() {
+  const token = document.getElementById("adminToken").value.trim();
+
+  if (!token) {
+    document.getElementById("skillConnection").textContent =
+      "Enter your admin token first.";
     return;
   }
 
-  button.disabled = true;
-  jobInfo.textContent = "";
-  message.textContent = "Submitting generation request...";
+  skillToken = token;
+  loadSkills();
+}
+
+async function skillRequest(path, options = {}) {
+  return fetch(API + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + skillToken,
+      ...(options.headers || {})
+    }
+  });
+}
+
+async function loadSkills() {
+  const list = document.getElementById("skillList");
+  const connection = document.getElementById("skillConnection");
+
+  if (!skillToken) {
+    list.textContent = "Connect Skill Manager first.";
+    return;
+  }
+
+  list.textContent = "Loading skills...";
 
   try {
-    const response = await fetch(API + "/api/generate", {
+    const response = await skillRequest("/api/skills");
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Could not load skills.");
+    }
+
+    connection.textContent = "Skill Manager connected.";
+
+    const skills = Array.isArray(data) ? data : (data.skills || []);
+
+    if (!skills.length) {
+      list.textContent = "No skills installed yet.";
+      return;
+    }
+
+    list.innerHTML = skills.map(skill => `
+      <div class="skill-card">
+        <strong>${escapeHTML(skill.name)}</strong>
+        <p class="muted">${escapeHTML(skill.description || "")}</p>
+        <p>Status: ${skill.enabled ? "Enabled" : "Disabled"}</p>
+
+        <button onclick="toggleSkill('${escapeHTML(skill.id)}',${!skill.enabled})">
+          ${skill.enabled ? "Disable" : "Enable"}
+        </button>
+
+        <button class="danger"
+          onclick="deleteSkill('${escapeHTML(skill.id)}')">
+          Uninstall
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    connection.textContent = "Connection failed: " + error.message;
+    list.textContent = "Unable to load skills.";
+  }
+}
+
+async function installSkill() {
+  const file = document.getElementById("skillFile").files[0];
+  const message = document.getElementById("skillMessage");
+  const button = document.getElementById("installSkillBtn");
+
+  if (!skillToken) {
+    message.textContent = "Connect Skill Manager first.";
+    return;
+  }
+
+  if (!file || !file.name.toLowerCase().endsWith(".md")) {
+    message.textContent = "Select a valid SKILL.md file.";
+    return;
+  }
+
+  if (file.size > 50000) {
+    message.textContent = "Skill file must be under 50 KB.";
+    return;
+  }
+
+  try {
+    button.disabled = true;
+    message.textContent = "Installing skill...";
+
+    const content = await file.text();
+
+    const response = await skillRequest("/api/skills/install", {
       method: "POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        episode: document.getElementById("episode").value,
-        prompt,
-        mode,
-        image_url: mode === "image" ? imageUrl : undefined,
-        duration: document.getElementById("duration").value,
-        style: document.getElementById("style").value
-      })
+      body: JSON.stringify({content})
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.message || "Generation request failed.");
+      throw new Error(data.message || "Installation failed.");
     }
 
-    if (!data.request_id || !data.model) {
-      throw new Error(data.message || "Provider did not return a job ID.");
-    }
+    message.textContent = "Skill installed successfully.";
+    document.getElementById("skillFile").value = "";
 
-    currentJob = {
-      id: data.request_id,
-      model: data.model
-    };
+    await loadSkills();
 
-    message.textContent = "Request accepted by fal.ai.";
-    jobInfo.textContent = "Job ID: " + currentJob.id +
-      " | Status: Queued";
-
-    pollJob();
   } catch (error) {
-    message.textContent = error.message ||
-      "Could not submit generation request.";
+    message.textContent = error.message;
+  } finally {
     button.disabled = false;
   }
 }
 
-async function pollJob() {
-  if (!currentJob || polling) return;
-  polling = true;
-
-  const button = document.getElementById("generateBtn");
-  const message = document.getElementById("message");
-  const jobInfo = document.getElementById("jobInfo");
-
+async function toggleSkill(id, enabled) {
   try {
-    for (let attempt = 0; attempt < 60; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 5000));
-
-      const params = new URLSearchParams({
-        id: currentJob.id,
-        model: currentJob.model
-      });
-
-      const response = await fetch(API + "/api/status?" + params);
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Status check failed.");
+    const response = await skillRequest(
+      "/api/skills/" + encodeURIComponent(id),
+      {
+        method: "PATCH",
+        body: JSON.stringify({enabled})
       }
+    );
 
-      const state = String(data.status || "IN_QUEUE").toUpperCase();
-      jobInfo.textContent = "Job ID: " + currentJob.id +
-        " | Status: " + state;
+    const data = await response.json();
 
-      if (state === "COMPLETED") {
-        message.textContent =
-          "Generation completed. Video result retrieval is the next integration.";
-        return;
-      }
-
-      if (state === "FAILED") {
-        throw new Error("The video provider reported a failed job.");
-      }
-
-      message.textContent = "Video generation in progress...";
+    if (!response.ok) {
+      throw new Error(data.message || "Update failed.");
     }
 
-    message.textContent =
-      "Still processing. Check the job status again later.";
+    await loadSkills();
   } catch (error) {
-    message.textContent = error.message || "Status check failed.";
-  } finally {
-    polling = false;
-    button.disabled = false;
+    alert(error.message);
+  }
+}
+
+async function deleteSkill(id) {
+  if (!confirm("Are you sure you want to uninstall this skill?")) return;
+
+  try {
+    const response = await skillRequest(
+      "/api/skills/" + encodeURIComponent(id),
+      {method: "DELETE"}
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Uninstall failed.");
+    }
+
+    await loadSkills();
+  } catch (error) {
+    alert(error.message);
   }
 }
 
