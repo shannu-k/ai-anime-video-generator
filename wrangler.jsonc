@@ -14,5 +14,11 @@
       "database_name": "animeforge-skills",
       "database_id": "491b9445-b17c-464c-867d-6a809cc22049"
     }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SKILL_ASSETS",
+      "id": "354fd477d90c4608b449d94ea58258a2"
+    }
   ]
 }
