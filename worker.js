@@ -284,7 +284,6 @@ async function installPackage(request, env) {
     }, 500);
   }
 }
-
 async function handleSkillRoutes(request, env, url) {
   if (!env.DB || !env.SKILL_ADMIN_TOKEN) {
     return json({ message: "Skill storage is not configured." }, 503);
@@ -377,7 +376,8 @@ async function handleSkillRoutes(request, env, url) {
       return json({ message: "Could not install skill." }, 500);
     }
   }
-    const assetListMatch = url.pathname.match(
+
+  const assetListMatch = url.pathname.match(
     /^\/api\/skills\/([a-f0-9-]+)\/assets$/i
   );
 
@@ -515,7 +515,6 @@ async function loadSkillReferenceText(env, skillId, remainingBudget) {
 
   return output;
 }
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -567,7 +566,10 @@ export default {
           model: "cogvideox-flash",
           durationSeconds: 5,
           aspectRatio: "16:9",
-          mode: "text-to-video"
+          mode: "text-to-video",
+          sceneShots: 3,
+          reservedRetries: 2,
+          assembly: "FFmpeg; no generation quota used"
         }
       });
     }
@@ -624,45 +626,50 @@ export default {
         }, 400);
       }
 
-      // Per-IP daily guard: five requests per UTC day.
-      // Store a hash, not the IP address.
+      // App-side daily budget: 3 initial shots + 2 explicitly requested retries.
+      // This is a safety guard, not a guarantee of the provider's account quota.
+      const attemptType = body.attemptType === "retry" ? "retry" : "initial";
       if (env.DB) {
         try {
           await env.DB.prepare(
-            "CREATE TABLE IF NOT EXISTS video_generation_limits (ip_hash TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip_hash, day))"
+            "CREATE TABLE IF NOT EXISTS video_generation_budget_v2 (ip_hash TEXT NOT NULL, day TEXT NOT NULL, initial_count INTEGER NOT NULL DEFAULT 0, retry_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip_hash, day))"
           ).run();
 
-          const ip =
-            request.headers.get("CF-Connecting-IP") || "unknown";
-
+          const ip = request.headers.get("CF-Connecting-IP") || "unknown";
           const digest = await crypto.subtle.digest(
-            "SHA-256",
-            new TextEncoder().encode(ip)
+            "SHA-256", new TextEncoder().encode(ip)
           );
-
           const ipHash = Array.from(new Uint8Array(digest))
-            .map(b => b.toString(16).padStart(2, "0"))
-            .join("");
-
+            .map(b => b.toString(16).padStart(2, "0")).join("");
           const day = new Date().toISOString().slice(0, 10);
 
-          const row = await env.DB.prepare(
-            "SELECT count FROM video_generation_limits WHERE ip_hash = ? AND day = ?"
-          ).bind(ipHash, day).first();
-
-          if ((row?.count || 0) >= 5) {
-            return json({
-              message: "Daily video limit reached for this connection (5 generations per UTC day). Try again tomorrow."
-            }, 429);
+          let result;
+          if (attemptType === "retry") {
+            result = await env.DB.prepare(
+              `INSERT INTO video_generation_budget_v2
+               (ip_hash, day, initial_count, retry_count) VALUES (?, ?, 0, 1)
+               ON CONFLICT(ip_hash, day) DO UPDATE SET retry_count = retry_count + 1
+               WHERE retry_count < 2 RETURNING retry_count`
+            ).bind(ipHash, day).first();
+          } else {
+            result = await env.DB.prepare(
+              `INSERT INTO video_generation_budget_v2
+               (ip_hash, day, initial_count, retry_count) VALUES (?, ?, 1, 0)
+               ON CONFLICT(ip_hash, day) DO UPDATE SET initial_count = initial_count + 1
+               WHERE initial_count < 3 RETURNING initial_count`
+            ).bind(ipHash, day).first();
           }
 
-          await env.DB.prepare(
-            "INSERT INTO video_generation_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT(ip_hash, day) DO UPDATE SET count = count + 1"
-          ).bind(ipHash, day).run();
-
+          if (!result) {
+            return json({
+              message: attemptType === "retry"
+                ? "Both reserved retry attempts have been used for this UTC day. Try again tomorrow."
+                : "Three initial shot generations have already been used today. The two remaining attempts are reserved for retries."
+            }, 429);
+          }
         } catch {
           return json({
-            message: "Could not verify the video usage limit. Generation was blocked for safety."
+            message: "Could not verify the generation budget. Generation was blocked for safety."
           }, 503);
         }
       } else {
@@ -734,11 +741,80 @@ export default {
       } catch (error) {
         return json({
           message: "Video gateway could not complete the request. Check that Uvicorn and Cloudflare Tunnel are running.",
+          detail: String(error?.message || error).slice(0, 1000)
+        }, 502);
+      }
+    }
+        // Assemble three already-generated MP4 clips. This does not call a video model.
+    if (url.pathname === "/api/video/assemble" && request.method === "POST") {
+      if (!env.AI_GATEWAY_URL || !env.AI_GATEWAY_TOKEN) {
+        return json({ message: "Video assembly gateway is not configured." }, 503);
+      }
+
+      let incoming;
+      try {
+        incoming = await request.formData();
+      } catch {
+        return json({ message: "Expected a multipart form containing clip1, clip2 and clip3." }, 400);
+      }
+
+      const clips = ["clip1", "clip2", "clip3"].map(name => incoming.get(name));
+      if (clips.some(file => !file || typeof file === "string" || typeof file.arrayBuffer !== "function")) {
+        return json({ message: "All three MP4 clips are required." }, 400);
+      }
+      if (clips.some(file => file.size <= 0 || file.size > 100 * 1024 * 1024)) {
+        return json({ message: "Each clip must be between 1 byte and 100 MB." }, 413);
+      }
+
+      const outgoing = new FormData();
+      clips.forEach((file, index) => {
+        outgoing.append(`clip${index + 1}`, file, file.name || `shot-${index + 1}.mp4`);
+      });
+
+      try {
+        const response = await fetch(
+          env.AI_GATEWAY_URL.replace(/\/+$/, "") + "/assemble",
+          {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${env.AI_GATEWAY_TOKEN}` },
+            body: outgoing,
+            signal: AbortSignal.timeout(240000)
+          }
+        );
+
+        if (!response.ok) {
+          const detail = await response.text();
+          return json({
+            message: `FFmpeg assembly failed (HTTP ${response.status}).`,
+            detail: detail.slice(0, 2000)
+          }, response.status);
+        }
+
+        const type = response.headers.get("content-type") || "";
+        if (!type.toLowerCase().includes("video/mp4") &&
+            !type.toLowerCase().includes("application/octet-stream")) {
+          const detail = await response.text();
+          return json({ message: "Assembly gateway returned an unexpected file type.", detail: detail.slice(0, 1000) }, 502);
+        }
+
+        return new Response(response.body, {
+          status: 200,
+          headers: {
+            ...cors,
+            "Content-Type": "video/mp4",
+            "Content-Disposition": 'attachment; filename="animeforge-scene-15s.mp4"',
+            "Cache-Control": "no-store"
+          }
+        });
+      } catch (error) {
+        return json({
+          message: "Could not reach the FFmpeg assembly gateway.",
           detail: String(error?.message || error).slice(0, 500)
         }, 502);
       }
     }
-        if (url.pathname === "/api/ai/chat" && request.method === "POST") {
+
+    if (url.pathname === "/api/ai/chat" && request.method === "POST") {
       if (!env.AI_GATEWAY_URL || !env.AI_GATEWAY_TOKEN) {
         return json({
           message: "AI gateway is not configured."
