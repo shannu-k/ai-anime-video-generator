@@ -1,0 +1,1804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnimeForge AI</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #090d18;
+  color: #f4f5fa;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 22px 7%;
+  border-bottom: 1px solid #252b3d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  font-size: 23px;
+  font-weight: bold;
+  color: #9b8cff;
+}
+
+main {
+  max-width: 1050px;
+  margin: 45px auto;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 34px;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: #929bb0;
+}
+
+.panel {
+  background: #131a2b;
+  border: 1px solid #293149;
+  border-radius: 14px;
+  padding: 24px;
+  margin-top: 25px;
+}
+
+label {
+  display: block;
+  margin: 18px 0 9px;
+}
+
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 14px;
+  background: #0b1120;
+  border: 1px solid #343d56;
+  color: white;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+textarea {
+  height: 130px;
+  resize: vertical;
+}
+
+button {
+  background: #8067f5;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 14px 22px;
+  font-size: 15px;
+  cursor: pointer;
+  margin-top: 18px;
+}
+
+button:hover {
+  background: #9a87ff;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.stat {
+  background: #0b1120;
+  padding: 18px;
+  border-radius: 10px;
+}
+
+.stat strong {
+  display: block;
+  font-size: 23px;
+  margin-top: 9px;
+}
+
+.status {
+  color: #f2c66d;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hidden {
+  display: none;
+}
+
+#jobInfo {
+  margin-top: 15px;
+  padding: 15px;
+  background: #0b1120;
+  border-radius: 8px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+#veoPrompt {
+  min-height: 260px;
+  height: 320px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.prompt-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prompt-actions button {
+  margin-top: 12px;
+}
+
+a {
+  color: #a99aff;
+}
+
+.skill-card {
+  background: #0b1120;
+  border: 1px solid #293149;
+  padding: 17px;
+  border-radius: 10px;
+  margin-top: 13px;
+}
+
+.skill-card h3 {
+  margin: 0 0 8px;
+}
+
+.skill-card p {
+  line-height: 1.5;
+}
+
+.skill-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.skill-actions button {
+  margin-top: 8px;
+}
+
+.danger {
+  background: #a83f50;
+}
+
+.secondary {
+  background: #35415d;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid #293149;
+  margin: 25px 0;
+}
+
+.asset-list {
+  margin-top: 12px;
+  padding: 12px;
+  background: #111a2b;
+  border-radius: 8px;
+}
+
+.asset-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #293149;
+  overflow-wrap: anywhere;
+}
+
+.asset-item:last-child {
+  border-bottom: 0;
+}
+
+.asset-item button {
+  margin: 0;
+  padding: 7px 12px;
+  flex-shrink: 0;
+}
+
+@media(max-width:650px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  main {
+    margin: 20px auto;
+  }
+
+  header {
+    padding: 18px 5%;
+  }
+
+  .panel {
+    padding: 17px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">ANIMEFORGE AI</div>
+  <div class="muted">Cloud Studio</div>
+</header>
+
+<main>
+
+<h1>AI Anime Video Generator</h1>
+<p class="muted">
+Create cinematic anime episodes using AI.
+</p>
+
+<div class="grid">
+  <div class="stat">
+    Production status
+    <strong id="status">Connecting...</strong>
+  </div>
+
+  <div class="stat">
+    Daily target
+    <strong>½ Episode</strong>
+  </div>
+
+  <div class="stat">
+    Model manager
+    <strong>Automatic</strong>
+  </div>
+</div>
+
+<!-- EPISODE GENERATOR -->
+
+<section class="panel">
+
+<h2>Episode Generator</h2>
+
+<label for="episode">Episode name</label>
+<input
+  id="episode"
+  value="Episode 1 - The Boy Nobody Cared About"
+>
+
+<label for="prompt">Scene / Episode prompt</label>
+<textarea
+  id="prompt"
+  placeholder="Describe the scene you want the AI Director to plan..."
+></textarea>
+
+<label for="mode">Generation mode</label>
+<select id="mode" onchange="toggleImageInput()">
+  <option value="text">Text to Video</option>
+  <option value="image">Image to Video</option>
+</select>
+
+<div id="imageInput" class="hidden">
+  <label for="imageUrl">Reference image URL</label>
+  <input
+    id="imageUrl"
+    type="url"
+    placeholder="https://example.com/arjun-reference.png"
+  >
+  <p class="muted">
+    Use a publicly accessible image URL.
+  </p>
+</div>
+
+<label for="duration">Production target</label>
+<select id="duration">
+  <option value="scene">Single scene</option>
+  <option value="half">Half episode</option>
+  <option value="full">Full episode</option>
+</select>
+
+<label for="style">Visual style</label>
+<select id="style">
+  <option>Japanese Cinematic Anime</option>
+  <option>Realistic Anime</option>
+  <option>Dark Fantasy Anime</option>
+</select>
+
+<button id="generateBtn" onclick="generate()">
+  Ask AI Director
+</button>
+
+<p class="muted" id="message">
+Checking backend connection...
+</p>
+
+<div id="jobInfo" class="status"></div>
+
+<section id="veoBuilder" class="hidden" style="margin-top:22px">
+  <hr class="divider">
+  <h3>Veo Prompt Builder</h3>
+  <p class="muted">
+    Convert the approved AI Director plan into a ready-to-paste prompt
+    for VeoAIFree. This prepares the prompt only; video generation happens
+    on the Veo website.
+  </p>
+
+  <button id="buildVeoBtn" onclick="buildVeoPrompt()">
+    Build Veo Prompt
+  </button>
+
+  <p id="veoMessage" class="status"></p>
+
+  <label for="veoPrompt">Veo-ready video prompt</label>
+  <textarea
+    id="veoPrompt"
+    placeholder="Your Veo prompt will appear here..."
+    readonly
+  ></textarea>
+
+  <div class="prompt-actions">
+    <button
+      id="copyVeoBtn"
+      class="secondary"
+      onclick="copyVeoPrompt()"
+      disabled
+    >
+      Copy Prompt
+    </button>
+
+    <button
+      id="rebuildVeoBtn"
+      class="secondary"
+      onclick="buildVeoPrompt()"
+      disabled
+    >
+      Rebuild Prompt
+    </button>
+  </div>
+</section>
+
+<hr class="divider">
+
+<h3>CogVideoX Flash — Direct Video Generation</h3>
+<p class="muted">
+  Generate a real MP4 directly through AnimeForge. The verified adapter
+  currently supports 5-second, 16:9 landscape, text-to-video generation.
+  Each request uses the provider's available quota.
+</p>
+
+<label for="cogPrompt">Video generation prompt</label>
+<textarea
+  id="cogPrompt"
+  placeholder="Generate an AI Director plan first, or paste a concise shot prompt here..."
+></textarea>
+
+<p class="muted">
+  Free-first provider: CogVideoX Flash. One request produces one
+  5-second clip. No paid fallback is enabled.
+</p>
+
+<button id="generateVideoBtn" onclick="generateCogVideo()">
+  Generate 5-Second Video
+</button>
+
+<p id="videoMessage" class="status">
+  Ready when a prompt is provided.
+</p>
+
+<div id="videoResult" class="hidden" style="margin-top:16px">
+  <video
+    id="generatedVideo"
+    controls
+    playsinline
+    style="width:100%;max-width:760px;border-radius:10px;background:#000"
+  ></video>
+
+  <p>
+    <a
+      id="downloadVideo"
+      href="#"
+      download="animeforge-cogvideox.mp4"
+    >Download generated MP4</a>
+  </p>
+</div>
+
+<div class="divider"></div>
+<h3>Three-Shot Scene Generator</h3>
+<p class="muted">
+  Prepare three 5-second shots, generate them in order, then combine them with FFmpeg.
+  The daily app budget allows 3 initial generations and reserves 2 attempts for retries.
+  Successful clips stay available in this page while it remains open.
+</p>
+
+<button id="prepareShotsBtn" onclick="prepareThreeShots()">Prepare 3 Shot Prompts with AI Director</button>
+<p id="shotPlanMessage" class="status">Generate an AI Director plan first.</p>
+
+<div id="shotPromptPanel" class="hidden">
+  <label for="shotPrompt1">Shot 1 prompt</label>
+  <textarea id="shotPrompt1"></textarea>
+  <label for="shotPrompt2">Shot 2 prompt</label>
+  <textarea id="shotPrompt2"></textarea>
+  <label for="shotPrompt3">Shot 3 prompt</label>
+  <textarea id="shotPrompt3"></textarea>
+  <div class="prompt-actions">
+    <button id="generateThreeBtn" onclick="generateThreeShots()">Generate 3 Shots (uses 3 attempts)</button>
+    <button id="retryShotBtn" class="secondary" onclick="retryFailedShot()" disabled>Retry Failed Shot (uses reserved retry)</button>
+    <button id="assembleSceneBtn" class="secondary" onclick="assembleThreeShots()" disabled>Assemble 15-Second Scene</button>
+  </div>
+  <p id="threeShotStatus" class="status">No shots generated yet.</p>
+  <div class="grid">
+    <div class="stat">Shot 1<strong id="shot1State">Waiting</strong></div>
+    <div class="stat">Shot 2<strong id="shot2State">Waiting</strong></div>
+    <div class="stat">Shot 3<strong id="shot3State">Waiting</strong></div>
+  </div>
+  <div id="sceneResult" class="hidden" style="margin-top:16px">
+    <video id="assembledScene" controls playsinline style="width:100%;max-width:760px;border-radius:10px;background:#000"></video>
+    <p><a id="downloadScene" href="#" download="animeforge-scene-15s.mp4">Download assembled 15-second scene</a></p>
+  </div>
+</div>
+
+</section>
+
+<!-- AI MODEL MANAGER -->
+
+<section class="panel">
+
+<h2>AI Model Manager</h2>
+
+<p class="muted">
+Connected intelligence and video-generation workflow.
+</p>
+
+<div id="models" class="status">
+Checking model manager...
+</div>
+
+</section>
+<!-- SKILL MANAGER -->
+
+<section class="panel" id="skillManager">
+
+<h2>Skill Manager</h2>
+
+<p class="muted">
+Install reusable AI skills. AnimeForge automatically selects
+relevant enabled skills when processing AI tasks.
+</p>
+
+<label for="adminToken">
+Skill Manager Admin Token
+</label>
+
+<input
+  id="adminToken"
+  type="password"
+  autocomplete="off"
+  placeholder="Enter your admin token"
+>
+
+<button
+  id="connectSkillBtn"
+  onclick="connectSkillManager()"
+>
+  Connect Skill Manager
+</button>
+
+<div id="skillConnection" class="status">
+Not connected.
+</div>
+
+<hr class="divider">
+
+<h3>Install a Complete Skill Package</h3>
+
+<p class="muted">
+Select the skill's main folder. AnimeForge uploads SKILL.md and
+its supporting folders, including references, examples, scripts and lib.
+</p>
+
+<label for="skillFile">Select Skill Folder</label>
+
+<input
+  id="skillFile"
+  type="file"
+  webkitdirectory
+  directory
+  multiple
+>
+
+<p class="muted">
+SKILL.md must be at the selected folder root.
+Maximum 100 files and 8 MB total.
+</p>
+
+<button
+  id="installSkillBtn"
+  onclick="installSkill()"
+>
+  Install Complete Skill
+</button>
+
+<p id="skillMessage" class="status"></p>
+
+<hr class="divider">
+
+<div style="
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap
+">
+  <h3>Installed Skills</h3>
+
+  <button
+    class="secondary"
+    onclick="loadSkills()"
+  >
+    Refresh
+  </button>
+</div>
+
+<div id="skillList" class="status">
+Connect to view installed skills.
+</div>
+
+</section>
+
+</main>
+
+<script>
+
+const API = "";
+
+let skillToken = "";
+let directorPlan = "";
+let latestVeoPrompt = "";
+let generatedVideoUrl = "";
+let sceneClips = [null, null, null];
+let failedShotIndex = -1;
+let assembledSceneUrl = "";
+let sceneGenerationStarted = false;
+
+/* GENERAL HELPERS */
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+async function readJSON(response) {
+  const raw = await response.text();
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(
+      "Server returned an invalid response. HTTP " +
+      response.status
+    );
+  }
+}
+
+/* BACKEND STATUS */
+
+async function checkBackend() {
+  try {
+    const response = await fetch(API + "/api/health");
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Backend unavailable."
+      );
+    }
+
+    document.getElementById("status").textContent =
+      data.status === "online" ? "Online" : "Offline";
+
+    document.getElementById("message").textContent =
+      data.aiConfigured
+        ? "Backend connected. FreeLLM configured."
+        : "Backend online, but AI gateway is not configured.";
+
+    checkModels();
+
+  } catch (error) {
+    document.getElementById("status").textContent = "Offline";
+
+    document.getElementById("message").textContent =
+      error.message || "Backend connection unavailable.";
+
+    document.getElementById("models").textContent =
+      "Model manager unavailable.";
+  }
+}
+
+/* MODEL INFORMATION */
+
+async function checkModels() {
+  try {
+    const response = await fetch(API + "/api/models");
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Models unavailable."
+      );
+    }
+
+    document.getElementById("models").textContent =
+      "Status: " + (data.status || "Unknown") +
+      "\nIntelligence provider: " +
+      (data.intelligence?.provider || "Not available") +
+      "\nModel: " +
+      (data.intelligence?.model || "Not available") +
+      "\nVideo provider: " +
+      (data.videoGeneration?.provider || "Not available") +
+      "\nVideo API integration: " +
+      (data.videoGeneration?.apiIntegration
+        ? "Connected"
+        : "Not yet integrated") +
+      "\nVideo model: " +
+      (data.videoGeneration?.model || "Not available") +
+      "\nVideo duration: " +
+      (data.videoGeneration?.durationSeconds || "Not available") +
+      " seconds" +
+      "\nAspect ratio: " +
+      (data.videoGeneration?.aspectRatio || "Not available");
+
+  } catch (error) {
+    document.getElementById("models").textContent =
+      error.message || "Model manager unavailable.";
+  }
+}
+
+/* GENERATION MODE */
+
+function toggleImageInput() {
+  const isImage =
+    document.getElementById("mode").value === "image";
+
+  document.getElementById("imageInput")
+    .classList.toggle("hidden", !isImage);
+}
+
+/* AI DIRECTOR - FREELLM */
+
+async function generate() {
+
+  const prompt =
+    document.getElementById("prompt").value.trim();
+
+  const message =
+    document.getElementById("message");
+
+  const jobInfo =
+    document.getElementById("jobInfo");
+
+  const button =
+    document.getElementById("generateBtn");
+
+  const episode =
+    document.getElementById("episode").value.trim();
+
+  const mode =
+    document.getElementById("mode").value;
+
+  const duration =
+    document.getElementById("duration").value;
+
+  const style =
+    document.getElementById("style").value;
+
+  const imageUrl =
+    document.getElementById("imageUrl").value.trim();
+
+  if (!prompt) {
+    message.textContent =
+      "Please enter your scene or directing request.";
+    return;
+  }
+
+  if (mode === "image" && !imageUrl) {
+    message.textContent =
+      "Please enter a reference image URL.";
+    return;
+  }
+
+  const requestText = `
+You are the AI Director of AnimeForge AI.
+
+EPISODE:
+${episode}
+
+USER'S CREATIVE REQUEST:
+${prompt}
+
+PRODUCTION PREFERENCES:
+
+Generation mode: ${mode}
+Production target: ${duration}
+Visual style: ${style}
+${imageUrl ? "Reference image URL: " + imageUrl : ""}
+
+YOUR RESPONSIBILITIES:
+
+1. Understand the creative intention.
+2. Use the installed Director skill when relevant.
+3. Create a professional production plan.
+4. Divide the scene into meaningful shots.
+5. Specify actual character movement and animation.
+6. Specify camera angles, framing and camera movement.
+7. Specify lighting, atmosphere and visual composition.
+8. Maintain character appearance and scene continuity.
+9. Include sound and dialogue requirements when relevant.
+10. Make the plan suitable for later video production.
+
+IMPORTANT:
+
+- Do not produce a slideshow-based plan.
+- Plan actual continuous character animation.
+- Do not invent completed video-generation results.
+- Do not claim that a video has already been rendered.
+- Preserve the user's creative requirements.
+- Give a clear, practical, shot-by-shot production plan.
+
+First deliver the director's production plan.
+  `.trim();
+
+  button.disabled = true;
+
+  message.textContent =
+    "AI Director is preparing your production plan...";
+
+  jobInfo.textContent = "";
+
+  try {
+
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.7,
+          max_tokens: 3000
+        })
+      }
+    );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message ||
+        data.error?.message ||
+        "AI request failed. HTTP " + response.status
+      );
+    }
+
+    const answer =
+      data.choices?.[0]?.message?.content ||
+      data.message ||
+      data.output;
+
+    if (!answer) {
+      throw new Error(
+        "AI returned no production plan."
+      );
+    }
+
+    message.textContent =
+      "Director production plan received.";
+
+    if (data.animeforge?.selectedSkills) {
+
+      const names =
+        data.animeforge.selectedSkills
+          .map(skill => skill.name)
+          .join(", ");
+
+      if (names) {
+        message.textContent +=
+          " Skills used: " + names;
+      }
+    }
+
+    directorPlan = answer;
+
+    document.getElementById("cogPrompt").value =
+      answer.slice(0, 12000);
+
+    jobInfo.textContent = answer;
+
+    const veoBuilder =
+      document.getElementById("veoBuilder");
+
+    veoBuilder.classList.remove("hidden");
+
+    document.getElementById("veoPrompt").value = "";
+
+    document.getElementById("veoMessage").textContent =
+      "Director plan is ready. Build the Veo prompt when you are satisfied with the plan.";
+
+    document.getElementById("copyVeoBtn").disabled = true;
+    document.getElementById("rebuildVeoBtn").disabled = true;
+
+  } catch (error) {
+
+    message.textContent =
+      error.message ||
+      "Could not connect to the AI Director.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+/* VIDEO RESPONSE HELPERS */
+async function requestVideo(prompt, attemptType) {
+  const response = await fetch(API + "/api/video/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, duration: 5, aspect_ratio: "16:9", mode: "text", attemptType }),
+    signal: AbortSignal.timeout(450000)
+  });
+
+  if (!response.ok) {
+    const raw = await response.text();
+    let message = `Video generation failed (HTTP ${response.status}).`;
+    try {
+      const data = JSON.parse(raw);
+      message = data.message || data.detail || data.error?.message || message;
+      if (data.detail && data.message) message += " — " + data.detail;
+    } catch { if (raw) message += " " + raw.slice(0, 500); }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  if (!blob.size || (blob.type && !blob.type.includes("video") && blob.type !== "application/octet-stream")) {
+    throw new Error("Provider did not return a valid video file.");
+  }
+  return blob;
+}
+
+function showSingleVideo(blob) {
+  if (generatedVideoUrl) URL.revokeObjectURL(generatedVideoUrl);
+  generatedVideoUrl = URL.createObjectURL(blob);
+  document.getElementById("generatedVideo").src = generatedVideoUrl;
+  document.getElementById("downloadVideo").href = generatedVideoUrl;
+  document.getElementById("videoResult").classList.remove("hidden");
+}
+
+async function generateCogVideo() {
+  const prompt = document.getElementById("cogPrompt").value.trim();
+  const message = document.getElementById("videoMessage");
+  const button = document.getElementById("generateVideoBtn");
+  if (!prompt) { message.textContent = "Enter a concise shot prompt first."; return; }
+  if (document.getElementById("mode").value === "image") {
+    message.textContent = "CogVideoX Flash supports text-to-video only. Select Text to Video."; return;
+  }
+  button.disabled = true;
+  message.textContent = "Generating one 5-second clip. Keep this page open...";
+  try {
+    const blob = await requestVideo(prompt, "initial");
+    showSingleVideo(blob);
+    message.textContent = `Clip generated (${(blob.size / 1048576).toFixed(2)} MB). This used one initial generation.`;
+  } catch (error) { message.textContent = error.message || "Video generation failed."; }
+  finally { button.disabled = false; }
+}
+
+/* THREE-SHOT SCENE ENGINE: 3 initial attempts + 2 reserved retries */
+function setShotState(index, value) {
+  document.getElementById(`shot${index + 1}State`).textContent = value;
+}
+
+async function prepareThreeShots() {
+  if (!directorPlan) {
+    document.getElementById("shotPlanMessage").textContent = "Generate the AI Director production plan first.";
+    return;
+  }
+  const button = document.getElementById("prepareShotsBtn");
+  button.disabled = true;
+  document.getElementById("shotPlanMessage").textContent = "AI Director is dividing the plan into three connected 5-second shots...";
+  const plan = directorPlan.slice(0, 6500);
+  const requestText = `Convert this production plan into exactly three consecutive 5-second text-to-video shot prompts for CogVideoX Flash. Return strict JSON only: {"shots":["...","...","..."]}. Each prompt must be independently understandable and repeat the same character identity details, clothing, location, lighting and anime style. Make the three shots visually continuous in story but give each a distinct camera framing/action. Describe continuous movement, not still frames. No dialogue, subtitles, text, logos or watermark. Each prompt must be under 1800 characters. Do not include markdown fences.\n\nEpisode: ${document.getElementById("episode").value.trim()}\nStyle: ${document.getElementById("style").value}\nDirector plan:\n${plan}`;
+  try {
+    const response = await fetch(API + "/api/ai/chat", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: requestText }], temperature: 0.35, max_tokens: 1300 })
+    });
+    const data = await readJSON(response);
+    if (!response.ok) throw new Error(data.message || data.error?.message || `AI prompt preparation failed (HTTP ${response.status}).`);
+    let raw = data.choices?.[0]?.message?.content || data.message || data.output || "";
+    raw = String(raw).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.shots) || parsed.shots.length !== 3 || parsed.shots.some(p => typeof p !== "string" || !p.trim())) {
+      throw new Error("AI did not return exactly three valid shot prompts. Please rebuild the prompts.");
+    }
+    parsed.shots.forEach((prompt, index) => document.getElementById(`shotPrompt${index + 1}`).value = prompt.trim());
+    sceneClips = [null, null, null];
+    failedShotIndex = -1;
+    sceneGenerationStarted = false;
+    [1,2,3].forEach(i => setShotState(i, "Waiting"));
+    document.getElementById("shotPromptPanel").classList.remove("hidden");
+    document.getElementById("retryShotBtn").disabled = true;
+    document.getElementById("assembleSceneBtn").disabled = true;
+    document.getElementById("threeShotStatus").textContent = "Three prompts ready. Review them before spending any video generations.";
+    document.getElementById("shotPlanMessage").textContent = "Three shot prompts prepared. Review/edit them, then start generation.";
+  } catch (error) {
+    document.getElementById("shotPlanMessage").textContent = error.message || "Could not prepare shot prompts.";
+  } finally { button.disabled = false; }
+}
+
+async function generateThreeShots() {
+  if (sceneGenerationStarted) {
+    document.getElementById("threeShotStatus").textContent = "This scene has already started. Use the retry button for a failed shot; successful shots will not be regenerated.";
+    return;
+  }
+  const prompts = [1,2,3].map(i => document.getElementById(`shotPrompt${i}`).value.trim());
+  if (prompts.some(p => !p)) { document.getElementById("threeShotStatus").textContent = "All three shot prompts are required."; return; }
+  if (document.getElementById("mode").value === "image") { document.getElementById("threeShotStatus").textContent = "Select Text to Video. CogVideoX does not support image input in this integration."; return; }
+  sceneGenerationStarted = true;
+  const generateButton = document.getElementById("generateThreeBtn");
+  generateButton.disabled = true;
+  document.getElementById("retryShotBtn").disabled = true;
+  document.getElementById("threeShotStatus").textContent = "Starting the three initial shots. Successful clips will be retained in this open page.";
+  for (let i = 0; i < 3; i++) {
+    if (sceneClips[i]) continue;
+    setShotState(i + 1, "Generating...");
+    document.getElementById("threeShotStatus").textContent = `Generating shot ${i + 1} of 3. Do not refresh or close this page.`;
+    try {
+      sceneClips[i] = await requestVideo(prompts[i], "initial");
+      setShotState(i + 1, `Ready (${(sceneClips[i].size / 1048576).toFixed(1)} MB)`);
+    } catch (error) {
+      setShotState(i + 1, "Failed");
+      failedShotIndex = i;
+      document.getElementById("threeShotStatus").textContent = `Shot ${i + 1} failed: ${error.message}. Successful shots are saved in this page. You may retry only this shot using one of the two reserved retry attempts.`;
+      document.getElementById("retryShotBtn").disabled = false;
+      generateButton.disabled = false;
+      updateAssembleButton();
+      return;
+    }
+  }
+  failedShotIndex = -1;
+  document.getElementById("threeShotStatus").textContent = "All three shots generated. Assemble them; this step does not use video-generation quota.";
+  generateButton.disabled = true;
+  updateAssembleButton();
+}
+
+function updateAssembleButton() {
+  document.getElementById("assembleSceneBtn").disabled = !sceneClips.every(Boolean);
+}
+
+async function retryFailedShot() {
+  if (failedShotIndex < 0) { document.getElementById("threeShotStatus").textContent = "There is no failed shot to retry."; return; }
+  const index = failedShotIndex;
+  const button = document.getElementById("retryShotBtn");
+  button.disabled = true;
+  setShotState(index + 1, "Retrying...");
+  document.getElementById("threeShotStatus").textContent = `Retrying shot ${index + 1}. This uses one reserved retry attempt.`;
+  try {
+    const prompt = document.getElementById(`shotPrompt${index + 1}`).value.trim();
+    sceneClips[index] = await requestVideo(prompt, "retry");
+    setShotState(index + 1, `Ready (${(sceneClips[index].size / 1048576).toFixed(1)} MB)`);
+    failedShotIndex = -1;
+    document.getElementById("threeShotStatus").textContent = "Retry succeeded. Continuing any shots that have not been attempted yet...";
+
+    // Resume the original three-shot sequence without touching completed clips.
+    for (let next = 0; next < 3; next++) {
+      if (sceneClips[next]) continue;
+      setShotState(next + 1, "Generating...");
+      document.getElementById("threeShotStatus").textContent = `Continuing with shot ${next + 1} of 3 using its initial attempt.`;
+      try {
+        const nextPrompt = document.getElementById(`shotPrompt${next + 1}`).value.trim();
+        sceneClips[next] = await requestVideo(nextPrompt, "initial");
+        setShotState(next + 1, `Ready (${(sceneClips[next].size / 1048576).toFixed(1)} MB)`);
+      } catch (nextError) {
+        setShotState(next + 1, "Failed");
+        failedShotIndex = next;
+        document.getElementById("threeShotStatus").textContent = `Shot ${next + 1} failed: ${nextError.message}. Completed clips are preserved. Use a reserved retry if available.`;
+        button.disabled = false;
+        updateAssembleButton();
+        return;
+      }
+    }
+    document.getElementById("threeShotStatus").textContent = "All three shots are ready. Assemble them without spending more generation quota.";
+  } catch (error) {
+    setShotState(index + 1, "Failed");
+    document.getElementById("threeShotStatus").textContent = `Retry failed: ${error.message}. One of the two reserved retry attempts may have been consumed.`;
+    button.disabled = false;
+  }
+  updateAssembleButton();
+}
+
+async function assembleThreeShots() {
+  if (!sceneClips.every(Boolean)) { document.getElementById("threeShotStatus").textContent = "All three clips must be ready before assembly."; return; }
+  const button = document.getElementById("assembleSceneBtn");
+  button.disabled = true;
+  document.getElementById("threeShotStatus").textContent = "Uploading the three clips to FFmpeg for assembly. No video-generation quota is used.";
+  try {
+    const form = new FormData();
+    sceneClips.forEach((blob, index) => form.append(`clip${index + 1}`, blob, `shot-${index + 1}.mp4`));
+    const response = await fetch(API + "/api/video/assemble", { method: "POST", body: form, signal: AbortSignal.timeout(260000) });
+    if (!response.ok) {
+      const raw = await response.text();
+      let message = `Assembly failed (HTTP ${response.status}).`;
+      try { const data = JSON.parse(raw); message = data.message || message; if (data.detail) message += " " + data.detail; } catch { if (raw) message += " " + raw.slice(0, 500); }
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    if (!blob.size || (blob.type && !blob.type.includes("video") && blob.type !== "application/octet-stream")) throw new Error("FFmpeg did not return a valid MP4.");
+    if (assembledSceneUrl) URL.revokeObjectURL(assembledSceneUrl);
+    assembledSceneUrl = URL.createObjectURL(blob);
+    document.getElementById("assembledScene").src = assembledSceneUrl;
+    document.getElementById("downloadScene").href = assembledSceneUrl;
+    document.getElementById("sceneResult").classList.remove("hidden");
+    document.getElementById("threeShotStatus").textContent = `Scene assembled successfully (${(blob.size / 1048576).toFixed(2)} MB). Three 5-second shots, approximately 15 seconds total.`;
+  } catch (error) {
+    document.getElementById("threeShotStatus").textContent = error.message || "Assembly failed.";
+    button.disabled = false;
+  }
+}
+
+/* VEO PROMPT BUILDER */
+
+async function buildVeoPrompt() {
+  if (!directorPlan) {
+    document.getElementById("veoMessage").textContent =
+      "Generate a director production plan first.";
+    return;
+  }
+
+  const button =
+    document.getElementById("buildVeoBtn");
+
+  const message =
+    document.getElementById("veoMessage");
+
+  const output =
+    document.getElementById("veoPrompt");
+
+  const copyButton =
+    document.getElementById("copyVeoBtn");
+
+  const rebuildButton =
+    document.getElementById("rebuildVeoBtn");
+
+  button.disabled = true;
+  copyButton.disabled = true;
+  rebuildButton.disabled = true;
+
+  message.textContent =
+    "Building a compact Veo prompt...";
+
+  output.value = "";
+
+  const compactPlan =
+    directorPlan.slice(0, 4000);
+
+  const requestText = `Create one ready-to-paste Veo video prompt from this director plan.
+
+Episode: ${document.getElementById("episode").value.trim()}
+Visual style: ${document.getElementById("style").value}
+
+Director plan:
+${compactPlan}
+
+Prompt requirements:
+- Preserve the story, character identity, clothing, environment, mood and dawn lighting.
+- Show genuine continuous Japanese anime animation, not still images or a slideshow.
+- Start with the camera behind Arjun, follow his natural walk, smoothly move to a side/three-quarter view, then finish on his eyes. Keep the camera movement coherent.
+- Show continuous walking motion: foot contact, weight transfer, arm swing, shoulders, hair, clothing and backpack moving naturally.
+- Keep Arjun's face, hairstyle, age, skin tone, body proportions and outfit consistent in every frame.
+- Keep the Hyderabad street, background pedestrians, weather and lighting consistent.
+- Use vertical 9:16 framing when supported. Preserve the director plan's duration.
+- Do not invent dialogue or audio. The Telugu narration can be added separately.
+- Avoid frozen frames, slideshow transitions, choppy movement, face morphing, identity drift, duplicated limbs, ghosting, flicker, distorted anatomy, text, logos and watermarks.
+
+Return only the final Veo prompt. Keep it concise, specific and usable.`;
+
+  try {
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.4,
+          max_tokens: 1000
+        })
+      }
+    );
+
+    const raw = await response.text();
+
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        "AI gateway returned a non-JSON response (HTTP " +
+        response.status + ")."
+      );
+    }
+
+    if (!response.ok) {
+      const detail =
+        data.message ||
+        data.error?.message ||
+        data.error ||
+        "HTTP " + response.status;
+
+      throw new Error(
+        typeof detail === "string"
+          ? detail
+          : JSON.stringify(detail)
+      );
+    }
+
+    const prompt =
+      data.choices?.[0]?.message?.content ||
+      data.message ||
+      data.output;
+
+    if (!prompt || !String(prompt).trim()) {
+      throw new Error(
+        "AI returned an empty Veo prompt."
+      );
+    }
+
+    latestVeoPrompt = String(prompt).trim();
+
+    output.value = latestVeoPrompt;
+
+    message.textContent =
+      "Veo prompt generated. Copy it into VeoAIFree.";
+
+    copyButton.disabled = false;
+    rebuildButton.disabled = false;
+
+  } catch (error) {
+
+    message.textContent =
+      error.message ||
+      "Could not build the Veo prompt.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+
+  /* COPY VEO PROMPT */
+
+async function copyVeoPrompt() {
+
+  const prompt =
+    document.getElementById("veoPrompt").value.trim();
+
+  const message =
+    document.getElementById("veoMessage");
+
+  if (!prompt) {
+    message.textContent =
+      "There is no prompt to copy yet.";
+    return;
+  }
+
+  try {
+
+    await navigator.clipboard.writeText(prompt);
+
+    message.textContent =
+      "Copied. Paste the prompt into VeoAIFree.";
+
+  } catch {
+
+    const output =
+      document.getElementById("veoPrompt");
+
+    output.focus();
+    output.select();
+
+    const copied =
+      document.execCommand("copy");
+
+    message.textContent = copied
+      ? "Copied. Paste the prompt into VeoAIFree."
+      : "Copy was blocked by the browser. Select the prompt and copy it manually.";
+
+  }
+}
+
+/* SKILL MANAGER */
+
+function connectSkillManager() {
+
+  const token =
+    document.getElementById("adminToken").value.trim();
+
+  const connection =
+    document.getElementById("skillConnection");
+
+  if (!token) {
+    connection.textContent =
+      "Please enter your admin token.";
+    return;
+  }
+
+  skillToken = token;
+
+  loadSkills();
+}
+
+/* AUTHENTICATED SKILL REQUEST */
+
+async function skillRequest(path, options = {}) {
+
+  const headers = {
+    "Authorization": "Bearer " + skillToken,
+    ...(options.headers || {})
+  };
+
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  return fetch(API + path, {
+    ...options,
+    headers
+  });
+}
+
+/* LOAD INSTALLED SKILLS */
+
+async function loadSkills() {
+
+  const list =
+    document.getElementById("skillList");
+
+  const connection =
+    document.getElementById("skillConnection");
+
+  if (!skillToken) {
+    list.textContent =
+      "Connect Skill Manager first.";
+    return;
+  }
+
+  list.textContent =
+    "Loading installed skills...";
+
+  try {
+
+    const response =
+      await skillRequest("/api/skills");
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Could not load skills."
+      );
+    }
+
+    connection.textContent =
+      "Skill Manager connected.";
+
+    const skills = data.skills || [];
+
+    if (!skills.length) {
+      list.textContent =
+        "No skills installed yet.";
+      return;
+    }
+
+    list.innerHTML = "";
+
+    for (const skill of skills) {
+
+      const card =
+        document.createElement("div");
+
+      card.className = "skill-card";
+
+      const heading =
+        document.createElement("h3");
+
+      heading.textContent = skill.name;
+
+      const description =
+        document.createElement("p");
+
+      description.className = "muted";
+
+      description.textContent =
+        skill.description || "No description";
+
+      const version =
+        document.createElement("p");
+
+      version.className = "muted";
+
+      version.textContent =
+        "Version: " + (skill.version || "1.0.0");
+
+      const status =
+        document.createElement("p");
+
+      status.textContent =
+        "Status: " +
+        (skill.enabled ? "Enabled" : "Disabled");
+
+      const actions =
+        document.createElement("div");
+
+      actions.className = "skill-actions";
+
+      const toggle =
+        document.createElement("button");
+
+      toggle.textContent =
+        skill.enabled ? "Disable" : "Enable";
+
+      toggle.addEventListener("click", () =>
+        toggleSkill(skill.id, !skill.enabled)
+      );
+
+      const browse =
+        document.createElement("button");
+
+      browse.className = "secondary";
+
+      browse.textContent =
+        "Browse Files (" + (skill.assetCount || 0) + ")";
+
+      browse.addEventListener("click", () =>
+        showSkillAssets(skill.id, card)
+      );
+
+      const remove =
+        document.createElement("button");
+
+      remove.className = "danger";
+
+      remove.textContent = "Uninstall";
+
+      remove.addEventListener("click", () =>
+        deleteSkill(skill.id, skill.name)
+      );
+
+      actions.append(toggle, browse, remove);
+
+      card.append(
+        heading,
+        description,
+        version,
+        status,
+        actions
+      );
+
+      list.appendChild(card);
+    }
+
+  } catch (error) {
+
+    connection.textContent =
+      "Connection failed: " + error.message;
+
+    list.textContent =
+      "Unable to load skills.";
+  }
+}
+
+/* INSTALL COMPLETE SKILL PACKAGE */
+
+async function installSkill() {
+
+  const input =
+    document.getElementById("skillFile");
+
+  const files =
+    Array.from(input.files);
+
+  const message =
+    document.getElementById("skillMessage");
+
+  const button =
+    document.getElementById("installSkillBtn");
+
+  if (!skillToken) {
+    message.textContent =
+      "Connect Skill Manager first.";
+    return;
+  }
+
+  if (!files.length) {
+    message.textContent =
+      "Please select a skill folder.";
+    return;
+  }
+
+  if (files.length > 100) {
+    message.textContent =
+      "Maximum 100 files allowed.";
+    return;
+  }
+
+  const totalSize =
+    files.reduce(
+      (sum, file) => sum + file.size,
+      0
+    );
+
+  if (totalSize > 8 * 1024 * 1024) {
+    message.textContent =
+      "Skill package must be under 8 MB.";
+    return;
+  }
+
+  const mainFile = files.find(file =>
+    file.webkitRelativePath
+      .split("/")
+      .pop()
+      .toLowerCase() === "skill.md"
+  );
+
+  if (!mainFile) {
+    message.textContent =
+      "Selected folder must contain SKILL.md.";
+    return;
+  }
+
+  if (mainFile.size > 50000) {
+    message.textContent =
+      "SKILL.md must be under 50 KB.";
+    return;
+  }
+
+  const form = new FormData();
+
+  const rootFolder =
+    mainFile.webkitRelativePath.split("/")[0];
+
+  for (const file of files) {
+
+    const fullPath =
+      file.webkitRelativePath;
+
+    const relativePath =
+      fullPath.startsWith(rootFolder + "/")
+        ? fullPath.slice(rootFolder.length + 1)
+        : fullPath;
+
+    form.append(
+      "file:" + relativePath,
+      file
+    );
+  }
+
+  try {
+
+    button.disabled = true;
+
+    message.textContent =
+      "Uploading complete skill package...";
+
+    const response =
+      await skillRequest(
+        "/api/skills/install-package",
+        {
+          method: "POST",
+          body: form
+        }
+      );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Installation failed."
+      );
+    }
+
+    message.textContent =
+      "Installed: " + data.skill.name +
+      " | Supporting files: " +
+      data.skill.assetCount;
+
+    input.value = "";
+
+    await loadSkills();
+
+  } catch (error) {
+
+    message.textContent =
+      error.message || "Installation failed.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+
+/* ENABLE OR DISABLE SKILL */
+
+async function toggleSkill(id, enabled) {
+
+  try {
+
+    const response =
+      await skillRequest(
+        "/api/skills/" + encodeURIComponent(id),
+        {
+          method: "PATCH",
+          body: JSON.stringify({ enabled })
+        }
+      );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Could not update skill."
+      );
+    }
+
+    await loadSkills();
+
+  } catch (error) {
+
+    alert(error.message);
+
+  }
+}
+
+/* UNINSTALL SKILL */
+
+async function deleteSkill(id, name) {
+
+  if (!confirm('Uninstall "' + name + '"?')) {
+    return;
+  }
+
+  try {
+
+    const response =
+      await skillRequest(
+        "/api/skills/" + encodeURIComponent(id),
+        {
+          method: "DELETE"
+        }
+      );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Could not uninstall skill."
+      );
+    }
+
+    document.getElementById("skillMessage")
+      .textContent =
+        "Skill uninstalled successfully.";
+
+    await loadSkills();
+
+  } catch (error) {
+
+    alert(error.message);
+
+  }
+}
+
+/* SKILL FILE BROWSER */
+
+async function showSkillAssets(id, card) {
+
+  let container =
+    card.querySelector(".asset-list");
+
+  if (container) {
+    container.remove();
+    return;
+  }
+
+  container =
+    document.createElement("div");
+
+  container.className = "asset-list";
+
+  container.textContent =
+    "Loading skill files...";
+
+  card.appendChild(container);
+
+  try {
+
+    const response =
+      await skillRequest(
+        "/api/skills/" +
+        encodeURIComponent(id) +
+        "/assets"
+      );
+
+    const data = await readJSON(response);
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Could not load files."
+      );
+    }
+
+    container.innerHTML = "";
+
+    if (!data.assets || !data.assets.length) {
+      container.textContent =
+        "No supporting files in this skill.";
+      return;
+    }
+
+    for (const asset of data.assets) {
+
+      const item =
+        document.createElement("div");
+
+      item.className = "asset-item";
+
+      const name =
+        document.createElement("span");
+
+      name.textContent = asset.path;
+
+      const download =
+        document.createElement("button");
+
+      download.textContent = "Download";
+
+      download.addEventListener("click", () =>
+        downloadSkillAsset(id, asset.path)
+      );
+
+      item.append(name, download);
+
+      container.appendChild(item);
+    }
+
+  } catch (error) {
+
+    container.textContent =
+      error.message || "Could not load files.";
+
+  }
+}
+
+/* DOWNLOAD SKILL ASSET */
+
+async function downloadSkillAsset(id, path) {
+
+  try {
+
+    const encodedPath =
+      path.split("/")
+        .map(part => encodeURIComponent(part))
+        .join("/");
+
+    const response =
+      await skillRequest(
+        "/api/skills/" +
+        encodeURIComponent(id) +
+        "/assets/" +
+        encodedPath
+      );
+
+    if (!response.ok) {
+
+      let data = {};
+
+      try {
+        data = await response.json();
+      } catch {}
+
+      throw new Error(
+        data.message || "Download failed."
+      );
+    }
+
+    const blob =
+      await response.blob();
+
+    const objectUrl =
+      URL.createObjectURL(blob);
+
+    const link =
+      document.createElement("a");
+
+    link.href = objectUrl;
+
+    link.download =
+      path.split("/").pop();
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(
+      () => URL.revokeObjectURL(objectUrl),
+      1000
+    );
+
+  } catch (error) {
+
+    alert(
+      error.message || "Download failed."
+    );
+
+  }
+}
+
+/* INITIALIZE */
+
+checkBackend();
+
+</script>
+
+</body>
+</html>
