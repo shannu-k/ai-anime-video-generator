@@ -147,7 +147,6 @@ async function installPackage(request, env) {
   for (const [key, value] of form.entries()) {
     if (!key.startsWith("file:") || typeof value === "string") continue;
 
-    // Normalize browser-provided paths before validating them.
     const path = key.slice(5).replace(/\\/g, "/");
 
     if (!path || path.startsWith("/") || path.includes("\0")) {
@@ -177,7 +176,6 @@ async function installPackage(request, env) {
     files.push({ path, file: value });
   }
 
-  // Find SKILL.md at the root or beneath one common parent folder.
   let skillFile = files.find(
     item => item.path.toLowerCase() === "skill.md"
   );
@@ -195,7 +193,6 @@ async function installPackage(request, env) {
         candidate.path.lastIndexOf("/") + 1
       );
 
-      // Strip the prefix only when every uploaded file shares it.
       if (files.every(item => item.path.startsWith(prefix))) {
         for (const item of files) {
           item.path = item.path.slice(prefix.length);
@@ -321,7 +318,6 @@ async function handleSkillRoutes(request, env, url) {
     return installPackage(request, env);
   }
 
-  // Backward-compatible installation of a single SKILL.md.
   if (
     url.pathname === "/api/skills/install" &&
     request.method === "POST"
@@ -381,8 +377,7 @@ async function handleSkillRoutes(request, env, url) {
       return json({ message: "Could not install skill." }, 500);
     }
   }
-
-  const assetListMatch = url.pathname.match(
+    const assetListMatch = url.pathname.match(
     /^\/api\/skills\/([a-f0-9-]+)\/assets$/i
   );
 
@@ -565,13 +560,185 @@ export default {
           model: AI_MODEL
         },
         videoGeneration: {
-          provider: "Manual Veo.app workflow",
-          apiIntegration: false
+          provider: "CogVideoX Flash (NovAI) + manual Veo workflow",
+          apiIntegration: Boolean(
+            env.AI_GATEWAY_URL && env.AI_GATEWAY_TOKEN
+          ),
+          model: "cogvideox-flash",
+          durationSeconds: 5,
+          aspectRatio: "16:9",
+          mode: "text-to-video"
         }
       });
     }
 
-    if (url.pathname === "/api/ai/chat" && request.method === "POST") {
+    // CogVideoX Flash: verified FreeLLM video adapter.
+    if (url.pathname === "/api/video/generate" && request.method === "POST") {
+      if (!env.AI_GATEWAY_URL || !env.AI_GATEWAY_TOKEN) {
+        return json({ message: "AI video gateway is not configured." }, 503);
+      }
+
+      let body;
+
+      try {
+        const raw = await request.text();
+
+        if (raw.length > 16000) {
+          return json({
+            message: "Video prompt is too large (16 KB maximum)."
+          }, 413);
+        }
+
+        body = JSON.parse(raw);
+      } catch {
+        return json({ message: "Invalid JSON video request." }, 400);
+      }
+
+      const prompt =
+        typeof body.prompt === "string" ? body.prompt.trim() : "";
+
+      if (!prompt || prompt.length > 12000) {
+        return json({
+          message: "Provide a video prompt between 1 and 12,000 characters."
+        }, 400);
+      }
+
+      if (body.mode === "image" || body.image || body.image_url) {
+        return json({
+          message: "CogVideoX Flash currently supports text-to-video only. Remove the reference image and select Text to Video."
+        }, 400);
+      }
+
+      if (body.duration !== undefined && Number(body.duration) !== 5) {
+        return json({
+          message: "CogVideoX Flash currently supports exactly 5 seconds per generation."
+        }, 400);
+      }
+
+      if (
+        body.aspect_ratio !== undefined &&
+        body.aspect_ratio !== "16:9"
+      ) {
+        return json({
+          message: "CogVideoX Flash currently supports 16:9 landscape only."
+        }, 400);
+      }
+
+      // Per-IP daily guard: five requests per UTC day.
+      // Store a hash, not the IP address.
+      if (env.DB) {
+        try {
+          await env.DB.prepare(
+            "CREATE TABLE IF NOT EXISTS video_generation_limits (ip_hash TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ip_hash, day))"
+          ).run();
+
+          const ip =
+            request.headers.get("CF-Connecting-IP") || "unknown";
+
+          const digest = await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(ip)
+          );
+
+          const ipHash = Array.from(new Uint8Array(digest))
+            .map(b => b.toString(16).padStart(2, "0"))
+            .join("");
+
+          const day = new Date().toISOString().slice(0, 10);
+
+          const row = await env.DB.prepare(
+            "SELECT count FROM video_generation_limits WHERE ip_hash = ? AND day = ?"
+          ).bind(ipHash, day).first();
+
+          if ((row?.count || 0) >= 5) {
+            return json({
+              message: "Daily video limit reached for this connection (5 generations per UTC day). Try again tomorrow."
+            }, 429);
+          }
+
+          await env.DB.prepare(
+            "INSERT INTO video_generation_limits (ip_hash, day, count) VALUES (?, ?, 1) ON CONFLICT(ip_hash, day) DO UPDATE SET count = count + 1"
+          ).bind(ipHash, day).run();
+
+        } catch {
+          return json({
+            message: "Could not verify the video usage limit. Generation was blocked for safety."
+          }, 503);
+        }
+      } else {
+        return json({
+          message: "Video generation requires the configured D1 database for usage protection."
+        }, 503);
+      }
+
+      try {
+        const gatewayUrl =
+          env.AI_GATEWAY_URL.replace(/\/+$/, "") +
+          "/v1/videos/generations";
+
+        const response = await fetch(gatewayUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.AI_GATEWAY_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: "cogvideox-flash",
+            prompt,
+            duration: 5,
+            aspect_ratio: "16:9"
+          }),
+          signal: AbortSignal.timeout(420000)
+        });
+
+        if (!response.ok) {
+          const detail = await response.text();
+
+          return json({
+            message: "CogVideoX generation failed (HTTP " +
+              response.status + ").",
+            detail: detail.slice(0, 3000)
+          }, response.status);
+        }
+
+        const contentType =
+          response.headers.get("content-type") || "";
+
+        if (
+          !contentType.toLowerCase().includes("video/mp4") &&
+          !contentType.toLowerCase().includes("application/octet-stream")
+        ) {
+          const detail = await response.text();
+
+          return json({
+            message: "Video provider returned an unexpected content type.",
+            detail: detail.slice(0, 2000)
+          }, 502);
+        }
+
+        return new Response(response.body, {
+          status: 200,
+          headers: {
+            ...cors,
+            "Content-Type": "video/mp4",
+            "Content-Disposition":
+              'attachment; filename="animeforge-cogvideox.mp4"',
+            "Cache-Control": "no-store",
+            "X-Provider":
+              response.headers.get("x-provider") || "NovAI",
+            "X-Model":
+              response.headers.get("x-model") || "cogvideox-flash"
+          }
+        });
+
+      } catch (error) {
+        return json({
+          message: "Video gateway could not complete the request. Check that Uvicorn and Cloudflare Tunnel are running.",
+          detail: String(error?.message || error).slice(0, 500)
+        }, 502);
+      }
+    }
+        if (url.pathname === "/api/ai/chat" && request.method === "POST") {
       if (!env.AI_GATEWAY_URL || !env.AI_GATEWAY_TOKEN) {
         return json({
           message: "AI gateway is not configured."
