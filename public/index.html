@@ -377,6 +377,51 @@ Checking backend connection...
   </div>
 </section>
 
+<hr class="divider">
+
+<h3>CogVideoX Flash — Direct Video Generation</h3>
+<p class="muted">
+  Generate a real MP4 directly through AnimeForge. The verified adapter
+  currently supports 5-second, 16:9 landscape, text-to-video generation.
+  Each request uses the provider's available quota.
+</p>
+
+<label for="cogPrompt">Video generation prompt</label>
+<textarea
+  id="cogPrompt"
+  placeholder="Generate an AI Director plan first, or paste a concise shot prompt here..."
+></textarea>
+
+<p class="muted">
+  Free-first provider: CogVideoX Flash. One request produces one
+  5-second clip. No paid fallback is enabled.
+</p>
+
+<button id="generateVideoBtn" onclick="generateCogVideo()">
+  Generate 5-Second Video
+</button>
+
+<p id="videoMessage" class="status">
+  Ready when a prompt is provided.
+</p>
+
+<div id="videoResult" class="hidden" style="margin-top:16px">
+  <video
+    id="generatedVideo"
+    controls
+    playsinline
+    style="width:100%;max-width:760px;border-radius:10px;background:#000"
+  ></video>
+
+  <p>
+    <a
+      id="downloadVideo"
+      href="#"
+      download="animeforge-cogvideox.mp4"
+    >Download generated MP4</a>
+  </p>
+</div>
+
 </section>
 
 <!-- AI MODEL MANAGER -->
@@ -394,7 +439,6 @@ Checking model manager...
 </div>
 
 </section>
-
 <!-- SKILL MANAGER -->
 
 <section class="panel" id="skillManager">
@@ -487,6 +531,7 @@ Connect to view installed skills.
 </section>
 
 </main>
+
 <script>
 
 const API = "";
@@ -494,6 +539,7 @@ const API = "";
 let skillToken = "";
 let directorPlan = "";
 let latestVeoPrompt = "";
+let generatedVideoUrl = "";
 
 /* GENERAL HELPERS */
 
@@ -519,7 +565,8 @@ async function readJSON(response) {
     );
   }
 }
-  /* BACKEND STATUS */
+
+/* BACKEND STATUS */
 
 async function checkBackend() {
   try {
@@ -574,12 +621,19 @@ async function checkModels() {
       (data.intelligence?.provider || "Not available") +
       "\nModel: " +
       (data.intelligence?.model || "Not available") +
-      "\nVideo workflow: " +
+      "\nVideo provider: " +
       (data.videoGeneration?.provider || "Not available") +
       "\nVideo API integration: " +
       (data.videoGeneration?.apiIntegration
         ? "Connected"
-        : "Not yet integrated");
+        : "Not yet integrated") +
+      "\nVideo model: " +
+      (data.videoGeneration?.model || "Not available") +
+      "\nVideo duration: " +
+      (data.videoGeneration?.durationSeconds || "Not available") +
+      " seconds" +
+      "\nAspect ratio: " +
+      (data.videoGeneration?.aspectRatio || "Not available");
 
   } catch (error) {
     document.getElementById("models").textContent =
@@ -751,6 +805,10 @@ First deliver the director's production plan.
     }
 
     directorPlan = answer;
+
+    document.getElementById("cogPrompt").value =
+      answer.slice(0, 12000);
+
     jobInfo.textContent = answer;
 
     const veoBuilder =
@@ -778,6 +836,147 @@ First deliver the director's production plan.
 
   }
 }
+  /* COGVIDEOX FLASH VIDEO GENERATION */
+
+async function generateCogVideo() {
+  const promptBox =
+    document.getElementById("cogPrompt");
+
+  const message =
+    document.getElementById("videoMessage");
+
+  const button =
+    document.getElementById("generateVideoBtn");
+
+  const prompt = promptBox.value.trim();
+
+  if (!prompt) {
+    message.textContent =
+      "Enter a video prompt or generate an AI Director plan first.";
+    return;
+  }
+
+  if (document.getElementById("mode").value === "image") {
+    message.textContent =
+      "CogVideoX Flash currently supports text-to-video only. Change Generation mode to Text to Video.";
+    return;
+  }
+
+  button.disabled = true;
+
+  message.textContent =
+    "Submitting to CogVideoX Flash. Generation may take a few minutes; keep this page open...";
+
+  document.getElementById("videoResult")
+    .classList.add("hidden");
+
+  try {
+    const response = await fetch(
+      API + "/api/video/generate",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          prompt,
+          duration: 5,
+          aspect_ratio: "16:9",
+          mode: "text"
+        }),
+
+        signal: AbortSignal.timeout(450000)
+      }
+    );
+
+    if (!response.ok) {
+      let detail =
+        "Video generation failed. HTTP " + response.status;
+
+      const raw = await response.text();
+
+      try {
+        const data = JSON.parse(raw);
+
+        detail =
+          data.message ||
+          data.detail ||
+          data.error?.message ||
+          detail;
+
+        if (data.detail && data.message) {
+          detail += " — " + data.detail;
+        }
+
+      } catch {
+        if (raw) {
+          detail += ": " + raw.slice(0, 700);
+        }
+      }
+
+      throw new Error(detail);
+    }
+
+    const blob = await response.blob();
+
+    if (
+      !blob.size ||
+      (
+        blob.type &&
+        !blob.type.includes("video") &&
+        blob.type !== "application/octet-stream"
+      )
+    ) {
+      throw new Error(
+        "The provider response was not a valid video file."
+      );
+    }
+
+    if (generatedVideoUrl) {
+      URL.revokeObjectURL(generatedVideoUrl);
+    }
+
+    generatedVideoUrl = URL.createObjectURL(blob);
+
+    const video =
+      document.getElementById("generatedVideo");
+
+    const download =
+      document.getElementById("downloadVideo");
+
+    video.src = generatedVideoUrl;
+    download.href = generatedVideoUrl;
+
+    document.getElementById("videoResult")
+      .classList.remove("hidden");
+
+    message.textContent =
+      "Video generated successfully. Provider: " +
+      (response.headers.get("X-Provider") || "NovAI") +
+      " | Model: " +
+      (response.headers.get("X-Model") || "cogvideox-flash") +
+      " | File size: " +
+      (blob.size / (1024 * 1024)).toFixed(2) +
+      " MB.";
+
+  } catch (error) {
+
+    message.textContent =
+      error.name === "TimeoutError"
+        ? "The browser timed out waiting for the video. Check the provider/gateway status before retrying; the provider may still have processed the request."
+        : (
+            error.message ||
+            "Could not generate video."
+          );
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
 
 /* VEO PROMPT BUILDER */
 
@@ -788,20 +987,32 @@ async function buildVeoPrompt() {
     return;
   }
 
-  const button = document.getElementById("buildVeoBtn");
-  const message = document.getElementById("veoMessage");
-  const output = document.getElementById("veoPrompt");
-  const copyButton = document.getElementById("copyVeoBtn");
-  const rebuildButton = document.getElementById("rebuildVeoBtn");
+  const button =
+    document.getElementById("buildVeoBtn");
+
+  const message =
+    document.getElementById("veoMessage");
+
+  const output =
+    document.getElementById("veoPrompt");
+
+  const copyButton =
+    document.getElementById("copyVeoBtn");
+
+  const rebuildButton =
+    document.getElementById("rebuildVeoBtn");
 
   button.disabled = true;
   copyButton.disabled = true;
   rebuildButton.disabled = true;
-  message.textContent = "Building a compact Veo prompt...";
+
+  message.textContent =
+    "Building a compact Veo prompt...";
+
   output.value = "";
 
-  // Keep the request comfortably below common gateway message limits.
-  const compactPlan = directorPlan.slice(0, 4000);
+  const compactPlan =
+    directorPlan.slice(0, 4000);
 
   const requestText = `Create one ready-to-paste Veo video prompt from this director plan.
 
@@ -825,17 +1036,31 @@ Prompt requirements:
 Return only the final Veo prompt. Keep it concise, specific and usable.`;
 
   try {
-    const response = await fetch(API + "/api/ai/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages: [{ role: "user", content: requestText }],
-        temperature: 0.4,
-        max_tokens: 1000
-      })
-    });
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.4,
+          max_tokens: 1000
+        })
+      }
+    );
 
     const raw = await response.text();
+
     let data;
 
     try {
@@ -867,10 +1092,13 @@ Return only the final Veo prompt. Keep it concise, specific and usable.`;
       data.output;
 
     if (!prompt || !String(prompt).trim()) {
-      throw new Error("AI returned an empty Veo prompt.");
+      throw new Error(
+        "AI returned an empty Veo prompt."
+      );
     }
 
     latestVeoPrompt = String(prompt).trim();
+
     output.value = latestVeoPrompt;
 
     message.textContent =
@@ -882,7 +1110,291 @@ Return only the final Veo prompt. Keep it concise, specific and usable.`;
   } catch (error) {
 
     message.textContent =
-      error.message || "Could not build the Veo prompt.";
+      error.message ||
+      "Could not build the Veo prompt.";
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+  /* COGVIDEOX FLASH VIDEO GENERATION */
+
+async function generateCogVideo() {
+  const promptBox =
+    document.getElementById("cogPrompt");
+
+  const message =
+    document.getElementById("videoMessage");
+
+  const button =
+    document.getElementById("generateVideoBtn");
+
+  const prompt = promptBox.value.trim();
+
+  if (!prompt) {
+    message.textContent =
+      "Enter a video prompt or generate an AI Director plan first.";
+    return;
+  }
+
+  if (document.getElementById("mode").value === "image") {
+    message.textContent =
+      "CogVideoX Flash currently supports text-to-video only. Change Generation mode to Text to Video.";
+    return;
+  }
+
+  button.disabled = true;
+
+  message.textContent =
+    "Submitting to CogVideoX Flash. Generation may take a few minutes; keep this page open...";
+
+  document.getElementById("videoResult")
+    .classList.add("hidden");
+
+  try {
+    const response = await fetch(
+      API + "/api/video/generate",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          prompt,
+          duration: 5,
+          aspect_ratio: "16:9",
+          mode: "text"
+        }),
+
+        signal: AbortSignal.timeout(450000)
+      }
+    );
+
+    if (!response.ok) {
+      let detail =
+        "Video generation failed. HTTP " + response.status;
+
+      const raw = await response.text();
+
+      try {
+        const data = JSON.parse(raw);
+
+        detail =
+          data.message ||
+          data.detail ||
+          data.error?.message ||
+          detail;
+
+        if (data.detail && data.message) {
+          detail += " — " + data.detail;
+        }
+
+      } catch {
+        if (raw) {
+          detail += ": " + raw.slice(0, 700);
+        }
+      }
+
+      throw new Error(detail);
+    }
+
+    const blob = await response.blob();
+
+    if (
+      !blob.size ||
+      (
+        blob.type &&
+        !blob.type.includes("video") &&
+        blob.type !== "application/octet-stream"
+      )
+    ) {
+      throw new Error(
+        "The provider response was not a valid video file."
+      );
+    }
+
+    if (generatedVideoUrl) {
+      URL.revokeObjectURL(generatedVideoUrl);
+    }
+
+    generatedVideoUrl = URL.createObjectURL(blob);
+
+    const video =
+      document.getElementById("generatedVideo");
+
+    const download =
+      document.getElementById("downloadVideo");
+
+    video.src = generatedVideoUrl;
+    download.href = generatedVideoUrl;
+
+    document.getElementById("videoResult")
+      .classList.remove("hidden");
+
+    message.textContent =
+      "Video generated successfully. Provider: " +
+      (response.headers.get("X-Provider") || "NovAI") +
+      " | Model: " +
+      (response.headers.get("X-Model") || "cogvideox-flash") +
+      " | File size: " +
+      (blob.size / (1024 * 1024)).toFixed(2) +
+      " MB.";
+
+  } catch (error) {
+
+    message.textContent =
+      error.name === "TimeoutError"
+        ? "The browser timed out waiting for the video. Check the provider/gateway status before retrying; the provider may still have processed the request."
+        : (
+            error.message ||
+            "Could not generate video."
+          );
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+}
+
+/* VEO PROMPT BUILDER */
+
+async function buildVeoPrompt() {
+  if (!directorPlan) {
+    document.getElementById("veoMessage").textContent =
+      "Generate a director production plan first.";
+    return;
+  }
+
+  const button =
+    document.getElementById("buildVeoBtn");
+
+  const message =
+    document.getElementById("veoMessage");
+
+  const output =
+    document.getElementById("veoPrompt");
+
+  const copyButton =
+    document.getElementById("copyVeoBtn");
+
+  const rebuildButton =
+    document.getElementById("rebuildVeoBtn");
+
+  button.disabled = true;
+  copyButton.disabled = true;
+  rebuildButton.disabled = true;
+
+  message.textContent =
+    "Building a compact Veo prompt...";
+
+  output.value = "";
+
+  const compactPlan =
+    directorPlan.slice(0, 4000);
+
+  const requestText = `Create one ready-to-paste Veo video prompt from this director plan.
+
+Episode: ${document.getElementById("episode").value.trim()}
+Visual style: ${document.getElementById("style").value}
+
+Director plan:
+${compactPlan}
+
+Prompt requirements:
+- Preserve the story, character identity, clothing, environment, mood and dawn lighting.
+- Show genuine continuous Japanese anime animation, not still images or a slideshow.
+- Start with the camera behind Arjun, follow his natural walk, smoothly move to a side/three-quarter view, then finish on his eyes. Keep the camera movement coherent.
+- Show continuous walking motion: foot contact, weight transfer, arm swing, shoulders, hair, clothing and backpack moving naturally.
+- Keep Arjun's face, hairstyle, age, skin tone, body proportions and outfit consistent in every frame.
+- Keep the Hyderabad street, background pedestrians, weather and lighting consistent.
+- Use vertical 9:16 framing when supported. Preserve the director plan's duration.
+- Do not invent dialogue or audio. The Telugu narration can be added separately.
+- Avoid frozen frames, slideshow transitions, choppy movement, face morphing, identity drift, duplicated limbs, ghosting, flicker, distorted anatomy, text, logos and watermarks.
+
+Return only the final Veo prompt. Keep it concise, specific and usable.`;
+
+  try {
+    const response = await fetch(
+      API + "/api/ai/chat",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+          messages: [
+            {
+              role: "user",
+              content: requestText
+            }
+          ],
+
+          temperature: 0.4,
+          max_tokens: 1000
+        })
+      }
+    );
+
+    const raw = await response.text();
+
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        "AI gateway returned a non-JSON response (HTTP " +
+        response.status + ")."
+      );
+    }
+
+    if (!response.ok) {
+      const detail =
+        data.message ||
+        data.error?.message ||
+        data.error ||
+        "HTTP " + response.status;
+
+      throw new Error(
+        typeof detail === "string"
+          ? detail
+          : JSON.stringify(detail)
+      );
+    }
+
+    const prompt =
+      data.choices?.[0]?.message?.content ||
+      data.message ||
+      data.output;
+
+    if (!prompt || !String(prompt).trim()) {
+      throw new Error(
+        "AI returned an empty Veo prompt."
+      );
+    }
+
+    latestVeoPrompt = String(prompt).trim();
+
+    output.value = latestVeoPrompt;
+
+    message.textContent =
+      "Veo prompt generated. Copy it into VeoAIFree.";
+
+    copyButton.disabled = false;
+    rebuildButton.disabled = false;
+
+  } catch (error) {
+
+    message.textContent =
+      error.message ||
+      "Could not build the Veo prompt.";
 
   } finally {
 
@@ -1242,7 +1754,8 @@ async function installSkill() {
 
   }
 }
-  /* ENABLE OR DISABLE SKILL */
+
+/* ENABLE OR DISABLE SKILL */
 
 async function toggleSkill(id, enabled) {
 
